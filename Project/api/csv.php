@@ -1,7 +1,7 @@
 <?php
 // api/csv.php
-// GET  api/csv.php?action=export&table=users|vehicles  -> downloads <table>.csv
-// POST api/csv.php?action=import&table=users|vehicles  -> multipart upload, field name "file"
+// GET  api/csv.php?action=export&table=users|vehicles|orders  -> downloads <table>.csv
+// POST api/csv.php?action=import&table=users|vehicles|orders  -> multipart upload, field name "file"
 require_once __DIR__ . '/../app/bootstrap.php';
 
 Auth::requireRole('admin');
@@ -18,6 +18,13 @@ $tables = [
         'import'  => fn($file) => CsvService::importVehicles($file),
         'headers' => ['vehicle_id', 'courier_email', 'type_name', 'license_plate', 'model', 'max_weight_kg',
                       'max_vol_m3', 'insurance_expiry_date', 'inspection_expiry_date', 'approval_status'],
+    ],
+    'orders' => [
+        'export'  => fn() => CsvService::ordersForExport(),
+        'import'  => fn($file) => CsvService::importOrders($file),
+        'headers' => ['order_id', 'client_email', 'origin_lat', 'origin_long', 'dest_lat', 'dest_long',
+                      'distance_km', 'price', 'status', 'product_description', 'weight_kg', 'volume_m3',
+                      'quantity', 'created_at'],
     ],
 ];
 

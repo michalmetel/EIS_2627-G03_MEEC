@@ -207,4 +207,141 @@ class CsvService
         $dt = DateTime::createFromFormat('Y-m-d', $d);
         return $dt !== false && $dt->format('Y-m-d') === $d;
     }
+
+
+    // ---------- ORDERS ----------
+
+    private const ORDER_STATUSES = ['pending_payment', 'pending', 'completed', 'cancelled'];
+    private const PAID_STATUSES  = ['pending', 'completed']; // these get a successful PAYMENT
+
+    public static function ordersForExport(): array
+    {
+        return CsvRepository::allOrders();
+    }
+
+    // CSV columns: client_email;origin_lat;origin_long;dest_lat;dest_long;distance_km;status;
+    //              product_description;weight_kg;volume_m3;quantity;created_at
+    // The price is NOT in the CSV: it is calculated with PricingService (spec formula).
+    public static function importOrders(string $tmpFile): array
+    {
+        $handle = fopen($tmpFile, 'r');
+        if (!$handle) {
+            throw new InvalidArgumentException('Cannot read file');
+        }
+
+        $header = fgetcsv($handle, 0, ';');
+        if ($header) {
+            $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', $header[0]); // remove BOM
+            $header = array_map('trim', $header);
+        }
+        $required = ['client_email', 'origin_lat', 'origin_long', 'dest_lat', 'dest_long',
+                     'distance_km', 'status', 'product_description', 'weight_kg', 'volume_m3'];
+        if (!$header || array_diff($required, $header)) {
+            throw new InvalidArgumentException('Missing columns. Required: ' . implode(', ', $required));
+        }
+
+        $rates = PricingRepository::get(); // read the rates once, not once per row
+        $rows = [];
+        $errors = [];
+        $line = 1;
+
+        while (($cols = fgetcsv($handle, 0, ';')) !== false) {
+            $line++;
+            if ($cols === [null]) {
+                continue; // empty line
+            }
+            if (count($cols) !== count($header)) {
+                $errors[] = "Line $line: wrong number of columns";
+                continue;
+            }
+            $r = array_combine($header, array_map('trim', $cols));
+
+            foreach ($required as $field) {
+                if ($r[$field] === '') {
+                    $errors[] = "Line $line: $field is required";
+                    continue 2;
+                }
+            }
+
+            $clientId = CsvRepository::clientIdByEmail($r['client_email']);
+            if ($clientId === null) {
+                $errors[] = "Line $line: client not found (" . $r['client_email'] . ')';
+                continue;
+            }
+
+            if (!in_array($r['status'], self::ORDER_STATUSES, true)) {
+                $errors[] = "Line $line: status must be one of " . implode(', ', self::ORDER_STATUSES);
+                continue;
+            }
+
+            foreach (['origin_lat', 'origin_long', 'dest_lat', 'dest_long', 'distance_km', 'weight_kg', 'volume_m3'] as $f) {
+                if (!is_numeric($r[$f])) {
+                    $errors[] = "Line $line: $f must be a number (use . as decimal separator)";
+                    continue 2;
+                }
+            }
+            if (abs($r['origin_lat']) > 90 || abs($r['dest_lat']) > 90
+                || abs($r['origin_long']) > 180 || abs($r['dest_long']) > 180) {
+                $errors[] = "Line $line: coordinates out of range";
+                continue;
+            }
+            if ($r['distance_km'] < 0 || $r['weight_kg'] <= 0 || $r['volume_m3'] <= 0) {
+                $errors[] = "Line $line: distance must be >= 0, weight and volume must be > 0";
+                continue;
+            }
+
+            $quantity = ($r['quantity'] ?? '') !== '' ? $r['quantity'] : '1';
+            if (!ctype_digit($quantity) || (int) $quantity < 1) {
+                $errors[] = "Line $line: quantity must be a whole number >= 1";
+                continue;
+            }
+            if (strlen($r['product_description']) > 255) {
+                $errors[] = "Line $line: product_description too long (max 255)";
+                continue;
+            }
+
+            $createdAt = ($r['created_at'] ?? '') !== '' ? $r['created_at'] : date('Y-m-d H:i:s');
+            $dt = DateTime::createFromFormat('Y-m-d H:i:s', $createdAt);
+            if ($dt === false || $dt->format('Y-m-d H:i:s') !== $createdAt) {
+                $errors[] = "Line $line: created_at must use the format YYYY-MM-DD HH:MM:SS";
+                continue;
+            }
+
+            // Price for the whole quantity (same formula as the spec)
+            $price = PricingService::calculate(
+                (float) $r['distance_km'],
+                (float) $r['weight_kg'] * (int) $quantity,
+                (float) $r['volume_m3'] * (int) $quantity,
+                $rates
+            )['total'];
+
+            $rows[] = [
+                'client_id'           => $clientId,
+                'origin_lat'          => $r['origin_lat'],
+                'origin_long'         => $r['origin_long'],
+                'dest_lat'            => $r['dest_lat'],
+                'dest_long'           => $r['dest_long'],
+                'distance_km'         => $r['distance_km'],
+                'status'              => $r['status'],
+                'product_description' => $r['product_description'],
+                'weight_kg'           => $r['weight_kg'],
+                'volume_m3'           => $r['volume_m3'],
+                'quantity'            => (int) $quantity,
+                'created_at'          => $createdAt,
+                'price'               => $price,
+                'paid'                => in_array($r['status'], self::PAID_STATUSES, true),
+            ];
+        }
+        fclose($handle);
+
+        if ($errors) {
+            throw new InvalidArgumentException(implode(' | ', $errors));
+        }
+        if (!$rows) {
+            throw new InvalidArgumentException('File has no data rows');
+        }
+
+        CsvRepository::insertOrders($rows);
+        return ['imported' => count($rows)];
+    }
 }

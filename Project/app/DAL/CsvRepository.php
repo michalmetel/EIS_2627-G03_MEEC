@@ -121,6 +121,86 @@ class CsvRepository
             throw $e;
         }
     }
+
+
+    // ---------- ORDERS ----------
+
+    // One row per order item (an order with 2 products appears in 2 rows)
+    public static function allOrders(): array
+    {
+        $stmt = Database::get()->prepare(
+            'SELECT o.order_id, u.email AS client_email, o.origin_lat, o.origin_long,
+                    o.dest_lat, o.dest_long, o.distance_km, o.price, o.status,
+                    p.description AS product_description, p.weight_kg, p.volume_m3,
+                    i.quantity, o.created_at
+             FROM `ORDER` o
+             JOIN `USER` u ON u.user_id = o.client_id
+             LEFT JOIN ORDER_ITEM i ON i.order_id = o.order_id
+             LEFT JOIN PRODUCT p ON p.product_id = i.product_id
+             ORDER BY o.order_id, p.product_id'
+        );
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Returns the user_id of a client with this email, or null
+    public static function clientIdByEmail(string $email): ?int
+    {
+        $stmt = Database::get()->prepare(
+            "SELECT user_id FROM `USER` WHERE email = ? AND role = 'client'"
+        );
+        $stmt->execute([$email]);
+        $id = $stmt->fetchColumn();
+        return $id === false ? null : (int) $id;
+    }
+
+    // For each row: creates the PRODUCT, the ORDER and the ORDER_ITEM
+    // (and a successful PAYMENT if the row says so). All rows or none.
+    public static function insertOrders(array $rows): void
+    {
+        $pdo = Database::get();
+        $pdo->beginTransaction();
+        try {
+            $insProduct = $pdo->prepare(
+                'INSERT INTO PRODUCT (client_id, description, weight_kg, volume_m3) VALUES (?, ?, ?, ?)'
+            );
+            $insOrder = $pdo->prepare(
+                'INSERT INTO `ORDER` (client_id, origin_lat, origin_long, dest_lat, dest_long,
+                                      status, distance_km, price, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $insItem = $pdo->prepare(
+                'INSERT INTO ORDER_ITEM (order_id, product_id, quantity) VALUES (?, ?, ?)'
+            );
+            $insPayment = $pdo->prepare(
+                "INSERT INTO PAYMENT (order_id, amount, `type`, gateway_ref, status, created_at, paid_at)
+                 VALUES (?, ?, 'order', 'CSV-IMPORT', 'success', ?, ?)"
+            );
+
+            foreach ($rows as $r) {
+                $insProduct->execute([
+                    $r['client_id'], $r['product_description'], $r['weight_kg'], $r['volume_m3'],
+                ]);
+                $productId = (int) $pdo->lastInsertId();
+
+                $insOrder->execute([
+                    $r['client_id'], $r['origin_lat'], $r['origin_long'], $r['dest_lat'], $r['dest_long'],
+                    $r['status'], $r['distance_km'], $r['price'], $r['created_at'],
+                ]);
+                $orderId = (int) $pdo->lastInsertId();
+
+                $insItem->execute([$orderId, $productId, $r['quantity']]);
+
+                if ($r['paid']) {
+                    $insPayment->execute([$orderId, $r['price'], $r['created_at'], $r['created_at']]);
+                }
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+    }
 }
 
 

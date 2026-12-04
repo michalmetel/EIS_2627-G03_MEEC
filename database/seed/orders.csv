@@ -1,0 +1,5 @@
+client_email;origin_lat;origin_long;dest_lat;dest_long;distance_km;status;product_description;weight_kg;volume_m3;quantity;created_at
+client@cms.pt;41.178;-8.598;41.1239;-8.6118;15;pending_payment;Laptop;3;0.02;1;
+client@cms.pt;41.1521;-8.6097;41.2357;-8.6199;6.2;pending;Documents envelope;0.5;0.002;1;
+client@cms.pt;41.2357;-8.6199;41.1588;-8.6307;21.4;completed;Box of books;8;0.03;1;2026-10-15 10:30:00
+client@cms.pt;41.1821;-8.6891;41.178;-8.598;12;completed;Small TV;12;0.12;1;2026-09-20 15:00:00
