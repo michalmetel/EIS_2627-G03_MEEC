@@ -4,14 +4,22 @@
 //
 // Order questions are answered with OUR data, not the AI's guesses: if the message
 // mentions an order number, the tracker result (PublicService::track, same privacy
-// rules as the home page) is added to the prompt. If the AI is not configured,
-// down or out of free quota, a scripted answer is given instead.
+// rules as the home page) is added to the prompt.
+//
+// Which AI answers: Groq if a key is set in config.php (faster, better model);
+// otherwise, or if Groq fails, a free public AI that needs no key (Pollinations),
+// so the chat works for everyone right after a git pull. If both fail, a
+// scripted answer is given instead.
 class ChatService
 {
     const MAX_MESSAGE   = 500;  // characters per message
     const MAX_HISTORY   = 10;   // earlier messages sent back to the AI
     const MAX_PER_HOUR  = 30;   // messages per session per hour (protects the free quota)
     const TIMEOUT       = 20;   // seconds
+
+    // Free OpenAI-style API, no key or sign-up needed (https://pollinations.ai)
+    const FREE_URL   = 'https://text.pollinations.ai/openai';
+    const FREE_MODEL = 'openai';
 
     public static function reply(array $messages, ?int $userId): string
     {
@@ -25,12 +33,21 @@ class ChatService
         $orderInfo = self::orderInfo($question, $userId);
 
         $config = require __DIR__ . '/../../config/config.php';
-        if (empty($config['ai_key'])) {
-            return self::scripted($question, $orderInfo);
-        }
-
         $system = self::systemPrompt($userId !== null, $orderInfo);
-        $answer = self::callAi($config, array_merge([['role' => 'system', 'content' => $system]], $messages));
+        $messages = array_merge([['role' => 'system', 'content' => $system]], $messages);
+
+        $answer = null;
+        if (!empty($config['ai_key'])) {
+            $answer = self::callAi(
+                $config['ai_url'] ?? 'https://api.groq.com/openai/v1/chat/completions',
+                $config['ai_model'] ?? 'openai/gpt-oss-120b',
+                $config['ai_key'],
+                $messages,
+                // gpt-oss "thinks" before answering: keep that short so the reply fits
+                ['reasoning_effort' => 'low']
+            );
+        }
+        $answer ??= self::callAi(self::FREE_URL, self::FREE_MODEL, null, $messages);
         return $answer ?? self::scripted($question, $orderInfo);
     }
 
@@ -104,25 +121,27 @@ class ChatService
         return $prompt;
     }
 
-    // One OpenAI-style request (Groq). null = any problem, so the caller falls back.
-    private static function callAi(array $config, array $messages): ?string
+    // One OpenAI-style request (Groq or the free API). null = any problem, so the caller falls back.
+    private static function callAi(string $url, string $model, ?string $key, array $messages, array $extra = []): ?string
     {
+        $headers = "Content-Type: application/json\r\n";
+        if ($key !== null) {
+            $headers .= 'Authorization: Bearer ' . $key . "\r\n";
+        }
         $context = stream_context_create(['http' => [
             'method'        => 'POST',
-            'header'        => "Content-Type: application/json\r\nAuthorization: Bearer " . $config['ai_key'] . "\r\n",
-            'content'       => json_encode([
-                'model'       => $config['ai_model'],
+            'header'        => $headers,
+            'content'       => json_encode(array_merge([
+                'model'       => $model,
                 'messages'    => $messages,
                 'max_tokens'  => 400,
                 'temperature' => 0.3,
-                // gpt-oss "thinks" before answering: keep that short so the reply fits
-                'reasoning_effort' => 'low',
-            ]),
+            ], $extra)),
             'timeout'       => self::TIMEOUT,
             'ignore_errors' => true,
         ]]);
 
-        $body = @file_get_contents($config['ai_url'], false, $context);
+        $body = @file_get_contents($url, false, $context);
         if ($body === false) {
             return null;
         }
