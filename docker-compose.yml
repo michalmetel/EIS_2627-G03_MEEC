@@ -1,0 +1,56 @@
+# Run the whole CMS (Apache/PHP + MySQL + phpMyAdmin) with:  docker compose up
+# Site:       http://localhost:8080/EIS_2627-G03_MEEC/Project/Pages/HomePage.html
+# phpMyAdmin: http://localhost:8081   (user root, password root)
+# Reset the database to a fresh cms.sql:  docker compose down -v
+
+services:
+  web:
+    build: ./docker
+    ports:
+      - "8080:80"
+    environment:
+      # AI chat key, read from the .env file (not in git). Empty = scripted answers only.
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
+    volumes:
+      # Same path as in XAMPP's htdocs, so every link and ../api/ call works unchanged
+      - ./:/var/www/html/EIS_2627-G03_MEEC
+      # Docker-only DB settings (host = db), mounted over the gitignored config.php
+      - ./docker/config.docker.php:/var/www/html/EIS_2627-G03_MEEC/Project/config/config.php:ro
+      # e-POD uploads survive restarts
+      - uploads:/var/www/html/EIS_2627-G03_MEEC/Project/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      TZ: Europe/Lisbon
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      # Imported automatically on the first start (same as phpMyAdmin -> Import)
+      - ./database/cms.sql:/docker-entrypoint-initdb.d/cms.sql:ro
+      - dbdata:/var/lib/mysql
+    ports:
+      - "3307:3306"   # 3307 so it doesn't clash with a running XAMPP MySQL
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      retries: 20
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    environment:
+      PMA_HOST: db
+      PMA_USER: root
+      PMA_PASSWORD: root
+    ports:
+      - "8081:80"
+    depends_on:
+      - db
+
+volumes:
+  dbdata:
+  uploads:

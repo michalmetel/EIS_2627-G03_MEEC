@@ -7,3 +7,6 @@ nbproject/private/
 Project/config/config.php
 Project/uploads/
 .DS_Store
+
+# AI chat key for Docker
+.env
