@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Details – CMS</title>
+<link rel="icon" href="../Assets/images/logo.svg" type="image/svg+xml">
+<script src="../Assets/js/auth.js" data-role="client"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="../Assets/css/common.css">
+<link rel="stylesheet" href="../Assets/css/order.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="container topbar-inner">
+    <nav class="audience" aria-label="Areas">
+      <a href="client.html" class="active">Clients</a>
+      <a href="CourierPage.html">Couriers</a>
+      <a href="StaffPage.html">Staff</a>
+      <a href="admin.html">Admin</a>
+    </nav>
+  </div>
+</div>
+
+<header class="nav-wrap">
+  <div class="container navbar">
+    <a class="logo" href="HomePage.html" aria-label="CMS home"><img src="../Assets/images/logo.svg" alt=""><span>cms</span></a>
+
+    <nav class="main-nav" id="mainNav" aria-label="Main">
+      <a href="HomePage.html">Home</a>
+      <a href="HomePage.html#services">Our Services</a>
+      <a href="TeamPage.html">About Us</a>
+      <a href="support.html">Support</a>
+    </nav>
+
+    <div class="user" id="userBox">
+      <div class="user-text">
+        <strong>Hello!</strong>
+        <span>Client</span>
+      </div>
+      <span class="avatar" aria-hidden="true"></span>
+      <a class="logout" href="login.html">Logout</a>
+    </div>
+
+    <button class="menu-toggle" id="menuToggle" aria-expanded="false"
+            aria-controls="mainNav" aria-label="Toggle menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<main class="container">
+  <a class="back" href="client.html">← Back to my orders</a>
+
+  <p class="msg error" id="pageMsg" role="alert"></p>
+
+  <div id="orderView" hidden>
+    <div class="order-head">
+      <h1 id="orderTitle">Order</h1>
+      <span class="status" id="orderStatus"></span>
+    </div>
+
+    <section class="order-grid">
+      <div class="card map-card">
+        <h2>Where is my parcel?</h2>
+        <p class="where" id="whereText"></p>
+        <div id="map" role="region" aria-label="Map with the origin, the destination and where the parcel is"></div>
+        <ul class="legend">
+          <li><i class="dot dot-origin"></i>Origin</li>
+          <li><i class="dot dot-dest"></i>Destination</li>
+          <li><i class="dot dot-parcel"></i>Parcel now</li>
+          <li><i class="line-trail"></i>Courier's path so far</li>
+        </ul>
+      </div>
+
+      <div class="side">
+        <div class="card rto-card" id="rtoCard" hidden>
+          <h2>Your shipment is on hold</h2>
+          <p id="rtoReason"></p>
+          <p>Amount due: <b id="rtoDue"></b></p>
+        </div>
+
+        <div class="card">
+          <h2>Progress</h2>
+          <ol class="steps" id="steps">
+            <li>Initiated</li>
+            <li>In Progress</li>
+            <li>Completed</li>
+          </ol>
+          <ul class="history" id="history"></ul>
+        </div>
+
+        <div class="card">
+          <h2>Details</h2>
+          <dl class="facts">
+            <dt>Courier</dt><dd id="courier"></dd>
+            <dt>Distance</dt><dd id="distance"></dd>
+            <dt>Price</dt><dd id="price"></dd>
+            <dt>Created</dt><dd id="created"></dd>
+          </dl>
+          <h3>Products</h3>
+          <ul class="items" id="items"></ul>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="container footer-inner">
+    <span>© 2026 CMS – Courier Management System</span>
+    <nav aria-label="Footer">
+      <a href="HomePage.html">Home</a>
+      <a href="support.html">Support</a>
+      <a href="TeamPage.html">Team</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="../Assets/js/order.js"></script>
+</body>
+</html>

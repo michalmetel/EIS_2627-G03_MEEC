@@ -36,6 +36,8 @@
 
   document.addEventListener('click', function (e) {
     if (e.target.closest('.logout')) {
+      // end the PHP session too (sendBeacon is a POST that survives leaving the page)
+      if (navigator.sendBeacon) navigator.sendBeacon('../api/logout.php');
       ['cmsRole', 'cmsName', 'cmsEmail'].forEach(function (key) {
         sessionStorage.removeItem(key);
       });

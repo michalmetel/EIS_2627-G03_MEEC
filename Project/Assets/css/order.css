@@ -1,0 +1,117 @@
+/* Order details page (order.html): map with where the parcel is, progress and details */
+
+main { padding: 28px 0 56px; }
+
+.back {
+  display: inline-block;
+  margin-bottom: 14px;
+  color: var(--blue);
+  font-weight: 800;
+  text-decoration: none;
+}
+.back:hover { text-decoration: underline; }
+
+.msg { font-weight: 700; }
+.msg:empty { display: none; }
+.msg.error { color: var(--err); }
+
+.order-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.order-head h1 { color: var(--navy); font-size: 1.7rem; }
+
+.status {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: .82rem;
+  font-weight: 800;
+  background: #e3ecfa;
+  color: var(--blue-dark);
+}
+.status-in_progress, .status-pending, .status-pending_payment { background: var(--warn-bg); color: var(--warn); }
+.status-completed { background: var(--ok-bg); color: var(--ok); }
+.status-rto, .status-cancelled { background: var(--err-bg); color: var(--err); }
+
+.order-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.card { padding: 22px; }
+.card h2 { color: var(--navy); font-size: 1.15rem; margin-bottom: 12px; }
+.card h3 { color: var(--navy); font-size: .95rem; margin: 16px 0 8px; }
+.side { display: grid; gap: 24px; }
+
+.where { font-weight: 700; color: var(--ink); margin-bottom: 12px; }
+.where small { display: block; font-weight: 600; color: var(--muted); }
+
+#map { width: 100%; min-height: 440px; border-radius: 10px; }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  list-style: none;
+  margin-top: 10px;
+  font-size: .8rem;
+  color: var(--muted);
+}
+.legend li { display: flex; align-items: center; gap: 6px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.2); }
+.dot-origin { background: var(--blue); }
+.dot-dest { background: var(--ok); }
+.dot-parcel { background: var(--accent); }
+.line-trail { width: 22px; border-top: 4px solid var(--accent); display: inline-block; }
+
+/* Map markers drawn with CSS (no image files needed) */
+.pin { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.pin-origin { background: var(--blue); }
+.pin-dest { background: var(--ok); }
+.pin-parcel { width: 26px; height: 26px; background: var(--accent); animation: pulse 1.6s infinite; }
+@keyframes pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(242, 183, 5, .6); }
+  100% { box-shadow: 0 0 0 16px rgba(242, 183, 5, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .pin-parcel { animation: none; } }
+
+/* Progress steps */
+.steps { display: flex; list-style: none; gap: 6px; }
+.steps li {
+  flex: 1;
+  padding: 8px 6px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 800;
+  text-align: center;
+}
+.steps li.done { background: var(--ok-bg); color: var(--ok); }
+.steps li.on { background: var(--blue); color: #fff; }
+
+.history { list-style: none; margin-top: 12px; font-size: .84rem; color: var(--muted); }
+.history li + li { margin-top: 4px; }
+.history b { color: var(--ink); }
+
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: .9rem; }
+.facts dt { font-weight: 800; color: var(--navy); }
+
+.items { list-style: none; font-size: .88rem; }
+.items li { padding: 8px 0; border-top: 1px solid var(--line); }
+.items small { display: block; color: var(--muted); }
+
+.rto-card { border-left: 4px solid var(--err); }
+.rto-card h2 { color: var(--err); }
+.rto-card p + p { margin-top: 6px; }
+
+@media (max-width: 900px) {
+  .order-grid { grid-template-columns: 1fr; }
+  #map { min-height: 340px; }
+}

@@ -88,6 +88,7 @@ tabs.forEach(function (tab) {
     tab.click();
     document.getElementById('loginMsg').textContent = params.get('from') === 'order'
       ? 'Log in to send your order. It is saved and will be sent after you log in.'
+      : params.get('next') ? 'Log in to see where your order is.'
       : 'Please log in to access the ' + tab.textContent + ' area.';
   }
 });
@@ -146,7 +147,11 @@ document.getElementById('loginForm').addEventListener('submit', function (e) {
       sessionStorage.setItem('cmsName', json.data.name);
 
       setTimeout(function () {
-        window.location.href = rolePages[json.data.role];
+        // ?next=order.html?id=4 (from the home tracker): go back to that order.
+        // Only a page of this site for clients, never an outside address.
+        const next = params.get('next') || '';
+        const goBack = json.data.role === 'client' && /^order\.html\?id=\d+$/.test(next);
+        window.location.href = goBack ? next : rolePages[json.data.role];
       }, 400);
     })
     .catch(function () {
