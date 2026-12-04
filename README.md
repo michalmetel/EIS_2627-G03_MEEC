@@ -58,3 +58,30 @@ Password for all of them: `password123`
 | admin@cms.pt | admin | approved |
 | courier2@cms.pt | courier | pending (to test approvals) |
 | staff2@cms.pt | staff | pending (to test approvals) |
+
+## 5. Run with Docker (alternative to XAMPP)
+
+Needs only [Docker Desktop](https://www.docker.com/products/docker-desktop/). From the project folder:
+
+```
+docker compose up --build
+```
+
+- Site: http://localhost:8080/EIS_2627-G03_MEEC/Project/Pages/HomePage.html
+- phpMyAdmin: http://localhost:8081 (logs in as root automatically)
+
+It runs Apache + PHP 8.2, MySQL 8 and phpMyAdmin. `database/cms.sql` is imported automatically on the first start, and `docker/config.docker.php` is used instead of your `config.php`, so the XAMPP setup above keeps working. Use `localhost` (not 127.0.0.1 or an IP) so the captcha accepts the page.
+
+- Stop: `Ctrl+C` or `docker compose down`
+- Reset the database to a fresh `cms.sql` (e.g. after editing it): `docker compose down -v`, then `docker compose up`
+
+## 6. AI chat assistant (optional)
+
+The chat bubble on the Home and Client pages calls `api/chat.php`, which uses the free Groq API. Without a key it still works with simple scripted answers.
+
+1. Create a free account at https://console.groq.com and make an API key.
+2. **XAMPP:** put it in `Project/config/config.php` as `'ai_key' => '...'` (copy the `ai_*` lines from `config.example.php`).
+   **Docker:** create a file `.env` next to `docker-compose.yml` with `GROQ_API_KEY=...`, then `docker compose up -d`.
+3. Never commit the key: `config.php` and `.env` are in `.gitignore`.
+
+To use another model or provider with the same (OpenAI-style) API, change `ai_model` / `ai_url` (Docker: `GROQ_MODEL=` in `.env`).
