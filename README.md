@@ -77,13 +77,4 @@ It runs Apache + PHP 8.2, MySQL 8 and phpMyAdmin. `database/cms.sql` is imported
 
 ## 6. AI chat assistant
 
-The chat bubble on the Home and Client pages calls `api/chat.php`. **It works with no setup:** without a key it uses a free public AI that needs no key ([Pollinations](https://pollinations.ai)). If that is down, it gives simple scripted answers.
-
-Optional, for a faster and better model (Groq, free):
-
-1. Create a free account at https://console.groq.com and make an API key.
-2. **XAMPP:** put it in `Project/config/config.php` as `'ai_key' => '...'` (copy the `ai_*` lines from `config.example.php`).
-   **Docker:** create a file `.env` next to `docker-compose.yml` with `GROQ_API_KEY=...`, then `docker compose up -d`.
-3. Never commit the key: `config.php` and `.env` are in `.gitignore`.
-
-To use another model or provider with the same (OpenAI-style) API, change `ai_model` / `ai_url` (Docker: `GROQ_MODEL=` in `.env`).
+The chat bubble on the Home and Client pages works with no setup: it uses a free AI that needs no key. If that is down, it gives simple scripted answers.
