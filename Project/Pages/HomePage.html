@@ -29,9 +29,15 @@
       <a href="StaffPage.html">Staff</a>
       <a href="admin.html">Admin</a>
     </nav>
-    <div class="auth">
+    <div class="auth" id="authLinks">
       <a class="auth-btn" href="login.html">Login</a>
       <a class="auth-btn auth-btn-solid" href="login.html#register">Register</a>
+    </div>
+    <!-- shown instead of Login/Register when the server says someone is logged in (api/me.php) -->
+    <div class="auth" id="accountLinks" hidden>
+      <span class="auth-hello" id="authHello"></span>
+      <a class="auth-btn auth-btn-solid" id="myArea" href="client.html">My area</a>
+      <button class="auth-btn" type="button" id="logoutBtn">Logout</button>
     </div>
   </div>
 </div>
@@ -82,7 +88,7 @@
       <form id="trackForm">
         <div class="track-row">
           <label class="sr-only" for="trackingNumber">Tracking number</label>
-          <input type="text" id="trackingNumber" placeholder="e.g. #2041" autocomplete="off" aria-describedby="trackMsg">
+          <input type="text" id="trackingNumber" placeholder="e.g. #4" autocomplete="off" aria-describedby="trackMsg">
           <button type="submit">Track</button>
         </div>
         <p class="track-msg" id="trackMsg" role="alert"></p>
@@ -97,6 +103,7 @@
           </ol>
         </div>
         <p class="track-status" id="trackStatus"></p>
+        <p class="track-more" id="trackMore"></p>
       </div>
     </aside>
   </section>
@@ -104,16 +111,16 @@
   <section class="container" aria-label="Key metrics">
     <ul class="stats enter" style="--d:.24s">
       <li>
-        <img src="../Assets/images/icon-clients.svg" alt="">
-        <div><strong data-count="1200">1,200+</strong><span>Active Clients</span></div>
+        <img src="../Assets/images/icon-truck.svg" alt="">
+        <div><strong data-count="0" id="statRoutes">0</strong><span>Routes Completed Today</span></div>
+      </li>
+      <li>
+        <img src="../Assets/images/icon-courier.svg" alt="">
+        <div><strong data-count="0" id="statCouriers">0</strong><span>Couriers</span></div>
       </li>
       <li>
         <img src="../Assets/images/icon-parcel.svg" alt="">
-        <div><strong data-count="450">450+</strong><span>Couriers Online</span></div>
-      </li>
-      <li>
-        <img src="../Assets/images/icon-truck.svg" alt="">
-        <div><strong data-count="15000">15,000+</strong><span>Completed Deliveries</span></div>
+        <div><strong data-count="0" id="statVehicles">0</strong><span>Vehicles</span><small class="stat-types" id="statTypes"></small></div>
       </li>
     </ul>
   </section>
@@ -189,6 +196,23 @@
     </div>
   </div>
 </footer>
+
+<!-- AI chat assistant (api/chat.php) -->
+<button class="chat-toggle" id="chatToggle" type="button" aria-expanded="false" aria-controls="chatPanel" aria-label="Open the help chat">
+  <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z"/></svg>
+</button>
+<section class="chat-panel" id="chatPanel" aria-label="Help chat" hidden>
+  <header class="chat-head">
+    <strong>CMS Assistant</strong>
+    <button class="chat-close" id="chatClose" type="button" aria-label="Close the chat">×</button>
+  </header>
+  <div class="chat-log" id="chatLog" aria-live="polite"></div>
+  <form class="chat-form" id="chatForm">
+    <label class="sr-only" for="chatInput">Your message</label>
+    <input id="chatInput" type="text" maxlength="500" placeholder="Ask about prices, orders…" autocomplete="off">
+    <button type="submit">Send</button>
+  </form>
+</section>
 
 <script src="../Assets/js/store.js"></script>
 <script src="../Assets/js/home.js"></script>

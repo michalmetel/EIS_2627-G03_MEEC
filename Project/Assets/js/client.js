@@ -698,7 +698,7 @@ function addOrderRow(order) {
 
 
 // coordinates at first, replaced by the street name when the lookup answers
-function fillPlace(cell, order, point) {
+function fillPlace(cell, order, point, save) {
 
   const lat = order[point][0];
   const lng = order[point][1];
@@ -712,6 +712,8 @@ function fillPlace(cell, order, point) {
     if (!street) return;
 
     cell.textContent = street;
+
+    if (save === false) return;
 
     cmsWrite(ORDERS_KEY, savedOrders().map(function (saved) {
       if (saved.id === order.id) saved[point + 'Name'] = street;
@@ -810,11 +812,58 @@ document.getElementById('addProduct').addEventListener('click', function () {
 });
 
 
-// this client's earlier orders
+// this client's orders, from the database (api/client-orders.php)
+const STATUS_CLASS = {
+  initiated: 'status-initiated', in_progress: 'status-progress', completed: 'status-completed',
+  pending: 'status-progress', pending_payment: 'status-progress', rto: 'status-hold', cancelled: 'status-hold'
+};
+// the home page tracker links here with ?order=4 to open that order
+const orderToOpen = new URLSearchParams(window.location.search).get('order');
+
+function addDbOrderRow(order) {
+  const row = document.getElementById('ordersBody').insertRow(-1);
+  const details = 'order.html?id=' + order.order_id;
+
+  row.insertCell(0).textContent = '#' + order.order_id;
+  fillPlace(row.insertCell(1), { id: order.order_id, origin: order.origin }, 'origin', false);
+  fillPlace(row.insertCell(2), { id: order.order_id, dest: order.dest }, 'dest', false);
+  row.insertCell(3).textContent = order.products;
+  row.insertCell(4).textContent = order.courier || 'Not assigned';
+
+  const status = document.createElement('span');
+  status.className = 'status ' + (STATUS_CLASS[order.status] || 'status-initiated');
+  status.textContent = order.label;
+  row.insertCell(5).appendChild(status);
+
+  const link = document.createElement('a');
+  link.href = details;
+  link.className = 'track-link';
+  link.textContent = 'Track';
+  row.insertCell(6).appendChild(link);
+
+  row.classList.add('clickable');
+  row.addEventListener('click', function (e) {
+    if (!e.target.closest('a')) window.location.href = details;
+  });
+}
+
 if (loggedIn) {
-  savedOrders().filter(function (order) {
-    return order.email === sessionStorage.getItem('cmsEmail');
-  }).forEach(addOrderRow);
+  fetch('../api/client-orders.php')
+    .then(function (res) { return res.json(); })
+    .then(function (json) {
+      if (!json.ok) return;
+      if (orderToOpen && json.data.some(function (o) { return String(o.order_id) === orderToOpen; })) {
+        window.location.replace('order.html?id=' + encodeURIComponent(orderToOpen));
+        return;
+      }
+      if (!json.data.length) {
+        const cell = document.getElementById('ordersBody').insertRow(-1).insertCell(0);
+        cell.colSpan = 7;
+        cell.textContent = 'You have no orders yet.';
+      }
+      json.data.forEach(addDbOrderRow);
+    })
+    .catch(function () { /* table stays empty */ });
 }
 
 
@@ -837,3 +886,73 @@ if (savedDraft && loggedIn) {
   sessionStorage.removeItem(DRAFT_KEY);
   document.getElementById('orderForm').requestSubmit();
 }
+
+
+// ---------- AI chat assistant (bottom right) ----------
+// Talks only to our server (api/chat.php); the AI key never reaches the browser.
+// The conversation is kept for this tab only (sessionStorage).
+(function () {
+  const toggle = document.getElementById('chatToggle');
+  const panel = document.getElementById('chatPanel');
+  const log = document.getElementById('chatLog');
+  const form = document.getElementById('chatForm');
+  const input = document.getElementById('chatInput');
+  const sendBtn = form.querySelector('button');
+  const KEY = 'cmsChat';
+  let history = [];
+  try { history = JSON.parse(sessionStorage.getItem(KEY)) || []; } catch (e) { history = []; }
+
+  function add(role, text, extraClass) {
+    const div = document.createElement('div');
+    div.className = 'chat-msg ' + (role === 'user' ? 'user' : 'bot') + (extraClass ? ' ' + extraClass : '');
+    div.textContent = text; // text only, never HTML
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+    return div;
+  }
+  function save() {
+    try { sessionStorage.setItem(KEY, JSON.stringify(history.slice(-20))); } catch (e) { /* ignore */ }
+  }
+  function open(show) {
+    panel.hidden = !show;
+    toggle.setAttribute('aria-expanded', String(show));
+    if (show) input.focus();
+  }
+
+  add('assistant', 'Hi! I can help with prices, sending a parcel or tracking an order (for example #4).');
+  history.forEach(function (m) { add(m.role, m.content); });
+
+  toggle.addEventListener('click', function () { open(panel.hidden); });
+  document.getElementById('chatClose').addEventListener('click', function () { open(false); toggle.focus(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) open(false); });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (text === '') return;
+    input.value = '';
+    add('user', text);
+    history.push({ role: 'user', content: text });
+    save();
+
+    const typing = add('assistant', 'Typing…', 'typing');
+    sendBtn.disabled = true;
+    fetch('../api/chat.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: history.slice(-10) })
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (json) {
+        typing.remove();
+        const reply = json.ok ? json.data.reply : json.error;
+        add('assistant', reply);
+        if (json.ok) { history.push({ role: 'assistant', content: reply }); save(); }
+      })
+      .catch(function () {
+        typing.remove();
+        add('assistant', 'Sorry, I cannot reach the server right now.');
+      })
+      .then(function () { sendBtn.disabled = false; input.focus(); });
+  });
+})();
