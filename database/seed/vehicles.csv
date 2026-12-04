@@ -1,0 +1,3 @@
+﻿courier_email;type_name;license_plate;model;max_weight_kg;max_vol_m3;insurance_expiry_date;inspection_expiry_date;approval_status
+courier@cms.pt;Bike;55-EE-55;Specialized Turbo;;;2027-09-30;2027-10-15;approved
+courier3@cms.pt;Van;66-FF-66;Ford Transit;800;6.5;2027-06-01;2027-07-01;approved
