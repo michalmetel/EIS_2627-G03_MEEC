@@ -201,6 +201,20 @@ class CsvRepository
             throw $e;
         }
     }
+
+
+    // ---------- STAFF (users with role = 'staff') ----------
+
+    public static function allStaff(): array
+    {
+        // NEVER select password_hash for export
+        $stmt = Database::get()->prepare(
+            "SELECT user_id, username, name, email, phone, nif, role, account_status, created_at
+             FROM `USER` WHERE role = 'staff' ORDER BY user_id"
+        );
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
 }
 
 

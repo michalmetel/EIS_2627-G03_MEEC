@@ -26,6 +26,11 @@ $tables = [
                       'distance_km', 'price', 'status', 'product_description', 'weight_kg', 'volume_m3',
                       'quantity', 'created_at'],
     ],
+    'staff' => [
+        'export'  => fn() => CsvService::staffForExport(),
+        'import'  => fn($file) => CsvService::importUsers($file), // staff are users, same rules
+        'headers' => ['user_id', 'username', 'name', 'email', 'phone', 'nif', 'role', 'account_status', 'created_at'],
+    ],
 ];
 
 $action = $_GET['action'] ?? '';

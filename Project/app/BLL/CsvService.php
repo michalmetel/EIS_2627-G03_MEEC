@@ -344,4 +344,11 @@ class CsvService
         CsvRepository::insertOrders($rows);
         return ['imported' => count($rows)];
     }
+
+    // ---------- STAFF ----------
+
+    public static function staffForExport(): array
+    {
+        return CsvRepository::allStaff();
+    }
 }
