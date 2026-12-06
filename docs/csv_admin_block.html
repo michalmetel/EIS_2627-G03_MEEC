@@ -1,0 +1,124 @@
+<!-- ===== CSV Import / Export (Admin page) =====
+     WHERE: in admin.html, right after the </section> that closes "Pending Approvals"
+            and before </main>.
+     Self-contained: HTML + a small <style> + a <script>.
+     Uses classes and variables from common.css / admin.css. -->
+<section aria-labelledby="csvTitle" id="csv">
+  <h2 class="section-title" id="csvTitle">Data: CSV Import / Export</h2>
+  <div class="card csv-card">
+
+    <div class="csv-part">
+      <h3>Export</h3>
+      <p class="muted">Download the current data as a .csv file (opens in Excel).</p>
+      <div class="csv-buttons">
+        <a class="btn" href="../api/csv.php?action=export&amp;table=users">Users</a>
+        <a class="btn" href="../api/csv.php?action=export&amp;table=vehicles">Vehicles</a>
+        <a class="btn" href="../api/csv.php?action=export&amp;table=orders">Orders</a>
+        <a class="btn" href="../api/csv.php?action=export&amp;table=staff">Staff</a>
+      </div>
+    </div>
+
+    <div class="csv-part">
+      <h3>Import</h3>
+      <p class="muted">Seed initial data from a .csv file. If any row is invalid, nothing is imported.</p>
+      <div class="csv-import-row">
+        <div class="field">
+          <label for="csvTable">Data type</label>
+          <select id="csvTable">
+            <option value="users">Users</option>
+            <option value="vehicles">Vehicles</option>
+            <option value="orders">Orders</option>
+            <option value="staff">Staff</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="csvFile">CSV file</label>
+          <input id="csvFile" type="file" accept=".csv">
+        </div>
+        <button class="btn" type="button" id="csvImportBtn">Import</button>
+      </div>
+      <div class="csv-msg" id="csvMsg" role="status" aria-live="polite" hidden></div>
+    </div>
+
+  </div>
+</section>
+
+<style>
+  #csv .csv-card { padding: 22px 24px; display: grid; gap: 24px; }
+  #csv h3 { font-size: 1.05rem; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
+  #csv .csv-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  #csv a.btn { display: inline-block; }
+  #csv .csv-import-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-top: 12px; }
+  #csv .csv-import-row .field { margin-bottom: 0; flex: 1 1 220px; }
+  #csv .csv-import-row .btn { padding: 11px 26px; }
+  #csv select { width: 100%; padding: 10px 12px; border: 1.5px solid #b9c4d8; border-radius: 8px; background: #fff; }
+  #csv select:focus-visible { outline: 3px solid var(--accent); border-color: var(--blue); }
+  #csv .csv-msg { margin-top: 14px; padding: 10px 14px; border-left: 4px solid; border-radius: 4px; font-size: .9rem; font-weight: 700; }
+  #csv .csv-msg.ok  { background: var(--ok-bg);  color: var(--ok);  border-color: var(--ok); }
+  #csv .csv-msg.err { background: var(--err-bg); color: var(--err); border-color: var(--err); }
+  #csv .csv-msg ul { margin-top: 6px; padding-left: 18px; list-style: disc; font-weight: 600; }
+</style>
+
+<script>
+// Wrapped in a function so it does not clash with the variables in admin.js
+(function () {
+  const btn = document.getElementById('csvImportBtn');
+  const msg = document.getElementById('csvMsg');
+
+  // Shows a message; "items" is an optional list of lines (e.g. one error per line)
+  function show(type, text, items) {
+    msg.className = 'csv-msg ' + type;
+    msg.replaceChildren(document.createTextNode(text));
+    if (items && items.length) {
+      const ul = document.createElement('ul');
+      items.forEach(function (item) {
+        const li = document.createElement('li');
+        li.textContent = item;          // textContent: never inject server text as HTML
+        ul.appendChild(li);
+      });
+      msg.appendChild(ul);
+    }
+    msg.hidden = false;
+  }
+
+  btn.addEventListener('click', async function () {
+    const fileInput = document.getElementById('csvFile');
+    const table = document.getElementById('csvTable').value;
+    const file = fileInput.files[0];
+
+    if (!file) {
+      show('err', 'Choose a .csv file first.');
+      return;
+    }
+
+    const body = new FormData();
+    body.append('file', file);
+
+    btn.disabled = true;
+    msg.hidden = true;
+    try {
+      const res = await fetch('../api/csv.php?action=import&table=' + encodeURIComponent(table), {
+        method: 'POST',
+        body: body
+      });
+      const json = await res.json();
+
+      if (json.ok) {
+        const n = json.data.imported;
+        show('ok', n + (n === 1 ? ' row' : ' rows') + ' imported (' + table + ').');
+        fileInput.value = '';
+        if (typeof toast === 'function') toast('CSV imported: ' + n + ' row(s)');
+      } else {
+        const lines = String(json.error).split(' | ');   // the server joins errors with " | "
+        show('err', lines.length > 1
+          ? 'Import failed, nothing was saved. Fix these lines and try again:'
+          : 'Import failed, nothing was saved.', lines);
+      }
+    } catch (e) {
+      show('err', 'Could not reach the server.');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
