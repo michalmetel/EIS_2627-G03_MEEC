@@ -148,13 +148,15 @@ class DispatchRepository
     // Accepting = new route for the courier with this order as stop 1,
     // order goes 'pending' -> 'initiated', and the change is logged.
     // All in one transaction: either everything is saved or nothing is.
-    public static function assignOrder(int $offerId, int $orderId, int $courierId, int $vehicleId): void
+    public static function assignOrder(int $offerId, int $orderId, int $courierId, int $vehicleId, string $code, string $path): void
     {
         $db = Database::get();
         $db->beginTransaction();
         try {
-            $db->prepare("UPDATE DISPATCH_OFFER SET response = 'accepted' WHERE offer_id = ?")
-               ->execute([$offerId]);
+            $stmt = $db->prepare("UPDATE DISPATCH_OFFER SET response = 'accepted'
+                WHERE offer_id = ? AND order_id = ? AND courier_id = ? AND response IS NULL AND expires_at >= NOW()");
+            $stmt->execute([$offerId, $orderId, $courierId]);
+            if ($stmt->rowCount() !== 1) throw new RuntimeException('Offer is no longer available');
 
             $db->prepare("INSERT INTO ROUTE (courier_id, vehicle_id, status) VALUES (?, ?, 'initiated')")
                ->execute([$courierId, $vehicleId]);
@@ -163,8 +165,11 @@ class DispatchRepository
             $db->prepare('INSERT INTO ROUTE_ORDER (route_id, order_id, stop_sequence) VALUES (?, ?, 1)')
                ->execute([$routeId, $orderId]);
 
-            $db->prepare("UPDATE `ORDER` SET status = 'initiated' WHERE order_id = ?")
-               ->execute([$orderId]);
+            // save the code in the same transaction as the assignment
+            $stmt = $db->prepare("UPDATE `ORDER` SET status = 'initiated', delivery_code = ?, code_file_path = ?
+                WHERE order_id = ? AND status = 'pending'");
+            $stmt->execute([$code, $path, $orderId]);
+            if ($stmt->rowCount() !== 1) throw new RuntimeException('Order is no longer available');
 
             $db->prepare("INSERT INTO ORDER_STATUS_HISTORY (order_id, changed_by, old_status, new_status)
                           VALUES (?, ?, 'pending', 'initiated')")

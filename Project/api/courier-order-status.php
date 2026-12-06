@@ -29,8 +29,8 @@ switch ($data['action']) {
         Response::ok(['status' => 'in_progress']);
 
     case 'complete':
-        Request::requireFields($data, ['pod_type']);
-        CourierService::complete($courierId, $orderId, $data['pod_type'], $_FILES['file'] ?? null);
+        Request::requireFields($data, ['pod_type', 'delivery_code']);
+        CourierService::complete($courierId, $orderId, $data['pod_type'], $_FILES['file'] ?? null, (string) $data['delivery_code']);
         Response::ok(['status' => 'completed']);
 
     case 'cancel':

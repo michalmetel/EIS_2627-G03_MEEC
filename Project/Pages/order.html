@@ -104,6 +104,18 @@
             <dt>Price</dt><dd id="price"></dd>
             <dt>Created</dt><dd id="created"></dd>
           </dl>
+          <div id="paymentBox" hidden>
+            <button type="button" class="payment-btn" id="payBtn">Pay</button>
+            <a id="checkoutLink" class="payment-btn" target="_blank" rel="noopener noreferrer" hidden>Open test checkout ↗</a>
+            <button type="button" class="payment-btn payment-secondary" id="verifyBtn">Check payment</button>
+            <p id="paymentMsg" role="status" class="msg"></p>
+            <small>Test payment only. No real money is charged.</small>
+          </div>
+          <div id="deliveryCodeBox" hidden>
+            <h3>Delivery code</h3>
+            <p>Give the code to the courier when your parcel arrives.</p>
+            <a class="payment-btn" id="downloadCode">Download delivery code (.txt)</a>
+          </div>
           <h3>Products</h3>
           <ul class="items" id="items"></ul>
         </div>

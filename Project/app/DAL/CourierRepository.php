@@ -35,7 +35,7 @@ class CourierRepository
     public static function assignedOrder(int $courierId, int $orderId): ?array
     {
         $stmt = Database::get()->prepare(
-            "SELECT o.order_id, o.status, o.attempt, ro.route_id, r.vehicle_id
+            "SELECT o.order_id, o.status, o.attempt, o.delivery_code, ro.route_id, r.vehicle_id
                FROM `ORDER` o
                JOIN ROUTE_ORDER ro ON ro.order_id = o.order_id
                JOIN ROUTE r        ON r.route_id  = ro.route_id

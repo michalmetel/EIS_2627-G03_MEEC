@@ -68,6 +68,7 @@ class ClientOrderService
             'location'   => self::whereIsIt($order['status'], $origin, $dest, $trail),
             'trail'      => array_map(fn($t) => [(float) $t['latitude'], (float) $t['longitude']], $trail),
             'history'    => ClientOrderRepository::history($orderId),
+            'delivery_code_available' => $role === 'client' && DeliveryCodeService::available($order),
             'rto'        => $order['status'] === 'rto' ? [
                 'reason'     => $order['rto_reason'],
                 'amount_due' => round($due, 2),

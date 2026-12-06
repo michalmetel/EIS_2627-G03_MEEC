@@ -70,7 +70,7 @@ class CourierService
     }
 
     // in_progress -> completed. $file is one entry of $_FILES (signature PNG or photo).
-    public static function complete(int $courierId, int $orderId, string $podType, ?array $file): void
+    public static function complete(int $courierId, int $orderId, string $podType, ?array $file, string $deliveryCode): void
     {
         $order = self::orderInStatus($courierId, $orderId, 'in_progress');
 
@@ -89,8 +89,8 @@ class CourierService
             Response::error('The proof of delivery must be a PNG, JPG or WEBP image', 400);
         }
 
-        // WP5 (delivery code): check the code typed by the courier against ORDER.delivery_code
-        // here and stop with an error if it does not match.
+        // WP5: the delivery code must match before saving the proof
+        DeliveryCodeService::check($order['delivery_code'], $deliveryCode);
 
         if (!is_dir(self::POD_DIR) && !mkdir(self::POD_DIR, 0775, true)) {
             throw new RuntimeException('Could not create the upload folder');

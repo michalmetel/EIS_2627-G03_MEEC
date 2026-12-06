@@ -335,7 +335,14 @@ $('stepDone').addEventListener('click', async () => {
   }
   hideMsg($('podMsg'));
   if (activeOrder.fromServer){
+    const code = $('deliveryCode').value.trim();
+    if (!/^\d{6}$/.test(code)) {
+      showMsg($('podMsg'), 'Enter the 6 digit delivery code.');
+      $('deliveryCode').focus();
+      return;
+    }
     const form = new FormData();
+    form.append('delivery_code', code);
     form.append('order_id', activeOrder.id);
     form.append('action', 'complete');
     form.append('pod_type', pod.type);
@@ -540,6 +547,7 @@ function resetPod(){
   pod = null; hasInk = false;
   ctx.clearRect(0, 0, pad.width, pad.height);
   $('photoInput').value = '';
+  $('deliveryCode').value = '';
   $('photoDrop').innerHTML = PHOTO_EMPTY;
   $('podSaved').textContent = '';
   hideMsg($('podMsg'));

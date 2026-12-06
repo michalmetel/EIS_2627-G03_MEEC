@@ -132,6 +132,12 @@ function show(order) {
     document.getElementById('rtoDue').textContent = euro(order.rto.amount_due);
   }
 
+  if (order.status === 'pending_payment') setupPayment(order);
+  if (order.delivery_code_available) {
+    document.getElementById('deliveryCodeBox').hidden = false;
+    document.getElementById('downloadCode').href = '../api/delivery-code.php?id=' + encodeURIComponent(order.order_id);
+  }
+
   document.getElementById('orderView').hidden = false;
   drawMap(order);
 }
@@ -156,4 +162,51 @@ if (!orderId || !/^\d+$/.test(orderId)) {
     .catch(function () {
       pageMsg.textContent = 'Cannot connect to the server. Please try again later.';
     });
+}
+
+// WP1: open the hosted checkout and ask PHP to verify the result
+function setupPayment(order) {
+  const box = document.getElementById('paymentBox');
+  const pay = document.getElementById('payBtn');
+  const link = document.getElementById('checkoutLink');
+  const verify = document.getElementById('verifyBtn');
+  const msg = document.getElementById('paymentMsg');
+  box.hidden = false;
+  pay.textContent = 'Pay ' + euro(order.price);
+
+  async function requestPayment(action) {
+    pay.disabled = verify.disabled = true;
+    msg.className = 'msg';
+    msg.textContent = 'Contacting MockGateway…';
+    try {
+      const res = await fetch('../api/payments.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: action, order_id: order.order_id })
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Payment request failed');
+      if (action === 'start') {
+        link.href = json.data.url;
+        link.hidden = false;
+        msg.textContent = 'Open the test checkout, choose a result, then return here and check payment.';
+      } else if (json.data.status === 'success') {
+        msg.textContent = 'Payment successful!';
+        window.location.reload();
+      } else if (json.data.status === 'failed') {
+        link.hidden = true;
+        msg.textContent = 'Payment failed. You can try again.';
+        msg.className = 'msg error';
+      } else {
+        msg.textContent = 'Payment is still pending. Complete the checkout and check again.';
+      }
+    } catch (err) {
+      msg.textContent = err.message;
+      msg.className = 'msg error';
+    } finally {
+      pay.disabled = verify.disabled = false;
+    }
+  }
+  pay.addEventListener('click', () => requestPayment('start'));
+  verify.addEventListener('click', () => requestPayment('verify'));
 }

@@ -160,6 +160,10 @@
               </label>
               <input type="file" id="photoInput" accept="image/*" capture="environment" class="sr-only">
             </div>
+            <div style="padding: 12px">
+              <label for="deliveryCode">Delivery code (6 digits)</label>
+              <input id="deliveryCode" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Enter the code from the client" style="display:block; width:100%; padding:8px; margin-top:5px; box-sizing:border-box">
+            </div>
             <p class="pod-saved" id="podSaved" aria-live="polite"></p>
             <div class="pod-lock" id="podLock">Available once the delivery is In Progress.</div>
           </div>

@@ -189,7 +189,14 @@ class DispatchService
             Response::error('None of your vehicles can carry this order', 409);
         }
 
-        DispatchRepository::assignOrder($offerId, $orderId, $courierId, $vehicleId);
+        // WP5: create the code and txt when the courier accepts
+        $delivery = DeliveryCodeService::create($orderId);
+        try {
+            DispatchRepository::assignOrder($offerId, $orderId, $courierId, $vehicleId, $delivery['code'], $delivery['path']);
+        } catch (Throwable $e) {
+            DeliveryCodeService::remove($delivery['path']);
+            throw $e;
+        }
         return ['order_id' => $orderId, 'vehicle_id' => $vehicleId];
     }
 
