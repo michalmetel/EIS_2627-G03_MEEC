@@ -137,3 +137,37 @@ This file will be deleted before submission.
 
 Need a table that does not exist yet? Create it **exactly as in the ER diagram** in your own file
 `database/NN_<module>_temp.sql` (e.g. `02_orders_temp.sql`). Hugo will merge everything into one `cms.sql`.
+
+## 8. WP1 payments: local setup and test
+
+Use the team's MockGateway Stripe test gateway. No real money is charged.
+Get the test key privately from the team; never commit it.
+
+For XAMPP, add these fields inside the returned array in your local
+`Project/config/config.php` (see `config.example.php`):
+
+```php
+'mockgateway_slug' => 'stripe-nto8tj',
+'mockgateway_key' => 'YOUR_TEST_KEY',
+```
+
+For Docker, add these lines to the local `.env` next to `docker-compose.yml`
+(and recreate the web container with `docker compose up -d`):
+
+```dotenv
+MOCKGATEWAY_SLUG=stripe-nto8tj
+MOCKGATEWAY_KEY=YOUR_TEST_KEY
+```
+
+Both local configuration files are ignored by Git.
+
+As a client, create an order, open its details, click Pay, open the test
+checkout, select an outcome and return to CMS to click Check payment.
+PHP checks the payment with the gateway before marking the order paid.
+Successful payments are recorded in PAYMENT and trigger dispatch.
+
+Known issue: the hosted simulator displayed EUR 549.00 for a EUR 5.49
+order during the local test. The Stripe-style API uses integer minor units
+(549 cents); CMS checks the API amount and currency and records EUR 5.49.
+The hosted display discrepancy remains open. The canceled-payment path
+has not yet been tested end to end. Docker payment setup is not yet tested.

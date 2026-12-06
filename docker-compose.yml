@@ -12,6 +12,8 @@ services:
       # AI chat key, read from the .env file (not in git). Empty = scripted answers only.
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-}
+      MOCKGATEWAY_SLUG: ${MOCKGATEWAY_SLUG:-stripe-nto8tj}
+      MOCKGATEWAY_KEY: ${MOCKGATEWAY_KEY:-}
     volumes:
       # Same path as in XAMPP's htdocs, so every link and ../api/ call works unchanged
       - ./:/var/www/html/EIS_2627-G03_MEEC

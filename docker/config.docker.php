@@ -13,5 +13,8 @@ return [
     'ai_url'   => 'https://api.groq.com/openai/v1/chat/completions',
     'ai_model' => getenv('GROQ_MODEL') ?: 'openai/gpt-oss-120b',
     'ai_key'   => getenv('GROQ_API_KEY') ?: '',
+    // mockgateway test credentials from the local .env file
+    'mockgateway_slug' => getenv('MOCKGATEWAY_SLUG') ?: 'stripe-nto8tj',
+    'mockgateway_key' => getenv('MOCKGATEWAY_KEY') ?: '',
     'debug'   => true,
 ];
