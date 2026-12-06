@@ -38,7 +38,6 @@ let nominatimQueue = Promise.resolve();
 
 // the page is public: the login is only asked for when an order is submitted
 const DRAFT_KEY = 'cmsOrderDraft';
-const ORDERS_KEY = 'cms.orders';
 const draftFields = ['originLat', 'originLng', 'destLat', 'destLng'];
 const productFields = ['description', 'category', 'weight', 'volume'];
 let productCount = 0;
@@ -626,9 +625,7 @@ document.getElementById('orderForm').addEventListener('submit', function (e) {
   msg.textContent = 'Checking the addresses…';
   msg.className = 'msg';
 
-  deliveryCheck.then(function (problem) {
-
-    button.disabled = false;
+  deliveryCheck.then(async function (problem) {
 
     if (problem) {
       msg.textContent = problem;
@@ -651,74 +648,41 @@ document.getElementById('orderForm').addEventListener('submit', function (e) {
       return;
     }
 
-    const order = {
-      // the courier's sample list goes up to #2045
-      id: Math.max.apply(null, [2045].concat(savedOrders().map(function (o) { return o.id; }))) + 1,
-      email: sessionStorage.getItem('cmsEmail'),
-      origin: [c.originLat, c.originLng],
-      dest: [c.destLat, c.destLng],
-      originName: '',
-      destName: '',
-      products: products.map(function (product) {
-        return product.category + ': ' + product.description;
-      }).join('; '),
-      status: 'Initiated'
-    };
+    // send the actual order to PHP instead of saving it in the browser
+    msg.textContent = 'Creating order…';
+    const res = await fetch('../api/orders.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        origin: [c.originLat, c.originLng],
+        dest: [c.destLat, c.destLng],
+        products: products
+      })
+    });
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'Could not create order.');
 
-    cmsWrite(ORDERS_KEY, savedOrders().concat(order));
-    addOrderRow(order);
-
-    msg.textContent = 'Order added correctly.';
+    const order = json.data;
+    msg.textContent = 'Order #' + order.order_id + ' created. Total: €' +
+      Number(order.price).toFixed(2) + '. Waiting for payment.';
     msg.className = 'msg success';
+    await loadDbOrders(false);
+  }).catch(function (error) {
+    msg.textContent = error.message || 'Could not create order.';
+    msg.className = 'msg error';
+  }).finally(function () {
+    button.disabled = false;
   });
 });
 
 
-function savedOrders() {
-  return cmsRead(ORDERS_KEY, []);
-}
-
-
-function addOrderRow(order) {
-
-  const row = document.getElementById('ordersBody').insertRow(0);
-
-  row.insertCell(0).textContent = '#' + order.id;
-  fillPlace(row.insertCell(1), order, 'origin');
-  fillPlace(row.insertCell(2), order, 'dest');
-  row.insertCell(3).textContent = order.products;
-  row.insertCell(4).textContent = 'Pending';
-
-  const status = document.createElement('span');
-
-  status.className = 'status status-initiated';
-  status.textContent = order.status;
-  row.insertCell(5).appendChild(status);
-}
-
-
-// coordinates at first, replaced by the street name when the lookup answers
-function fillPlace(cell, order, point, save) {
-
+// coordinates first, then show the street when the lookup answers
+function fillPlace(cell, order, point) {
   const lat = order[point][0];
   const lng = order[point][1];
-
-  cell.textContent = order[point + 'Name'] || lat.toFixed(4) + ', ' + lng.toFixed(4);
-
-  if (order[point + 'Name']) return;
-
+  cell.textContent = lat.toFixed(4) + ', ' + lng.toFixed(4);
   lookupStreet(lat, lng).then(function (street) {
-
-    if (!street) return;
-
-    cell.textContent = street;
-
-    if (save === false) return;
-
-    cmsWrite(ORDERS_KEY, savedOrders().map(function (saved) {
-      if (saved.id === order.id) saved[point + 'Name'] = street;
-      return saved;
-    }));
+    if (street) cell.textContent = street;
   }).catch(function () {
     // keep the coordinates
   });
@@ -825,8 +789,8 @@ function addDbOrderRow(order) {
   const details = 'order.html?id=' + order.order_id;
 
   row.insertCell(0).textContent = '#' + order.order_id;
-  fillPlace(row.insertCell(1), { id: order.order_id, origin: order.origin }, 'origin', false);
-  fillPlace(row.insertCell(2), { id: order.order_id, dest: order.dest }, 'dest', false);
+  fillPlace(row.insertCell(1), { id: order.order_id, origin: order.origin }, 'origin');
+  fillPlace(row.insertCell(2), { id: order.order_id, dest: order.dest }, 'dest');
   row.insertCell(3).textContent = order.products;
   row.insertCell(4).textContent = order.courier || 'Not assigned';
 
@@ -847,15 +811,16 @@ function addDbOrderRow(order) {
   });
 }
 
-if (loggedIn) {
-  fetch('../api/client-orders.php')
+function loadDbOrders(openTrackedOrder) {
+  return fetch('../api/client-orders.php')
     .then(function (res) { return res.json(); })
     .then(function (json) {
       if (!json.ok) return;
-      if (orderToOpen && json.data.some(function (o) { return String(o.order_id) === orderToOpen; })) {
+      if (openTrackedOrder && orderToOpen && json.data.some(function (o) { return String(o.order_id) === orderToOpen; })) {
         window.location.replace('order.html?id=' + encodeURIComponent(orderToOpen));
         return;
       }
+      document.getElementById('ordersBody').replaceChildren();
       if (!json.data.length) {
         const cell = document.getElementById('ordersBody').insertRow(-1).insertCell(0);
         cell.colSpan = 7;
@@ -863,8 +828,10 @@ if (loggedIn) {
       }
       json.data.forEach(addDbOrderRow);
     })
-    .catch(function () { /* table stays empty */ });
+    .catch(function () { /* keep the existing table if the request fails */ });
 }
+
+if (loggedIn) loadDbOrders(true);
 
 
 // an order waiting for the login: put it back in the form, and send it once logged in
