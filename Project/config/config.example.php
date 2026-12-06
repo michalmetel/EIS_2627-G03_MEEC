@@ -15,5 +15,8 @@ return [
     'ai_url'   => 'https://api.groq.com/openai/v1/chat/completions',
     'ai_model' => 'openai/gpt-oss-120b',
     'ai_key'   => '',   // your key here – never commit it (config.php is in .gitignore)
+    // mockgateway test credentials (copy the key into your local config.php)
+    'mockgateway_slug' => 'stripe-nto8tj',
+    'mockgateway_key' => '',
     'debug'   => true,   // true = show error details; set to false before submission
 ];

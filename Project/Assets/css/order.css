@@ -115,3 +115,11 @@ main { padding: 28px 0 56px; }
   .order-grid { grid-template-columns: 1fr; }
   #map { min-height: 340px; }
 }
+
+/* WP1 payment controls */
+#paymentBox { margin: 16px 0; }
+.payment-btn { display: block; width: 100%; text-align: center; padding: 10px 12px; margin: 8px 0; border: 1px solid var(--blue); border-radius: 6px; background: var(--blue); color: white; font-weight: 800; cursor: pointer; }
+.payment-secondary { background: white; color: var(--blue); }
+.payment-btn:disabled { opacity: .6; cursor: wait; }
+#paymentBox small { color: var(--muted); }
+#paymentMsg { font-size: .85rem; margin: 8px 0; }
