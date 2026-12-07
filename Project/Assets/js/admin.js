@@ -1,52 +1,12 @@
 /* =========================================================
    CMS – Courier Management System
    admin.js: behaviour for admin.html
-   Data below is sample data; replace with an API call later.
+   All data comes from api/admin.php (and api/csv.php for the CSV files).
    ========================================================= */
 
 'use strict';
 
-/* ---------- 1. Sample data ---------- */
-const KEYS = {
-  profile: 'cms.admin.profile',
-  decisions: 'cms.admin.decisions'
-};
-
-const DEFAULT_PROFILE = {
-  name: 'Ricardo Almeida',
-  email: 'ricardo.admin@cms.pt',
-  phone: '912345678',
-  nif: '123456789'          // valid NIF (passes the check-digit test)
-};
-
-const DATA = {
-  users: { clients: 1050, couriers: 120, staff: 30, deltaPct: 5.4 },
-  routes: { completedPct: 72 },
-  fleet: { activeOrders: 43, activeVehicles: 43 },
-  satisfaction: { rating: 4.0, positivePct: 90 },
-  tasks: { completedPct: 78, onRoute: 12, totalDeliveries: 15 },
-  trips: {
-    labels: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6'],
-    request: [10, 20, 30, 40, 50, 60],
-    completed: [20, 25, 50, 45, 30, 100]
-  },
-  // status of each request is kept in "decisions" below (default: pending)
-  approvals: [
-    { id: 1, name: 'Ana Ferreira',  email: 'ana.ferreira@cms.pt',  role: 'Staff',   dateReceived: '2026-10-14' },
-    { id: 2, name: 'Miguel Costa',  email: 'miguel.costa@cms.pt',  role: 'Staff',   dateReceived: '2026-10-16' },
-    { id: 3, name: 'Beatriz Lopes', email: 'beatriz.lopes@cms.pt', role: 'Courier', dateReceived: '2026-10-19' },
-    { id: 4, name: 'Tiago Marques', email: 'tiago.marques@cms.pt', role: 'Staff',   dateReceived: '2026-10-22' }
-  ]
-};
-
-// People who asked for a staff or admin account on the register form
-cmsAccounts().filter(a => a.role === 'staff' || a.role === 'admin').forEach(a => DATA.approvals.push({
-  id: a.id, name: a.name, email: a.email, role: a.role === 'staff' ? 'Staff' : 'Admin', dateReceived: a.dateReceived
-}));
-
-const STATUS_LABEL = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
-
-/* ---------- 2. Helpers ---------- */
+/* ---------- 1. Helpers ---------- */
 const $ = id => document.getElementById(id);
 
 // Build elements with textContent (never innerHTML with data) to avoid XSS.
@@ -67,22 +27,24 @@ function svgEl(tag, attrs = {}){
   return node;
 }
 
-function load(key, fallback){
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch (e) { return fallback; }
-}
-
-function save(key, value){
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage unavailable */ }
-}
-
 const fmt = n => Number(n).toLocaleString('en-US');
+const fmtEur = n => '€' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtPct = n => Number(n).toFixed(1).replace('.', ',') + '%';
 
-function formatDate(iso){
-  const [y, m, d] = iso.split('-');
+function formatDate(value){            // '2026-10-14 09:30:00' -> '14/10/2026'
+  const [y, m, d] = String(value).slice(0, 10).split('-');
   return `${d}/${m}/${y}`;
+}
+
+// Axis scale with "nice" steps (1, 2, 5, 10 ...). integer = true keeps whole-number steps (counts).
+function niceScale(maxValue, integer, ticks = 4){
+  if (maxValue <= 0) return { max: ticks, step: 1 };
+  const raw = maxValue / ticks;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw / mag;
+  let step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+  if (integer) step = Math.max(1, Math.round(step));
+  return { max: step * Math.ceil(maxValue / step), step };
 }
 
 /* Mobile menu */
@@ -108,34 +70,50 @@ function toast(text, isError = false){
   toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
+/* ---------- 2. API ---------- */
+function sessionExpired(){
+  sessionStorage.removeItem('cmsRole');
+  window.location.replace('login.html?role=admin');
+  return new Error('Session expired');
+}
+
+// Calls api/admin.php?action=... and returns json.data (or throws an Error with the server message).
+async function api(action, { method = 'GET', body } = {}){
+  let res;
+  try {
+    res = await fetch(`../api/admin.php?action=${action}`, {
+      method,
+      credentials: 'same-origin',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined
+    });
+  } catch (e) {
+    throw new Error('Cannot connect to the server.');
+  }
+
+  let json;
+  try { json = await res.json(); }
+  catch (e) { throw new Error('Unexpected answer from the server.'); }
+
+  if (res.status === 401) throw sessionExpired();
+  if (!json.ok) throw new Error(json.error || 'Request failed');
+  return json.data;
+}
+
 /* ---------- 3. KPI rendering ---------- */
-const decisions = load(KEYS.decisions, {});   // { approvalId: 'approved' | 'rejected' }
-
-function approvedCount(role){
-  return DATA.approvals.filter(a => a.role === role && decisions[a.id] === 'approved').length;
+function renderUsers(u){
+  $('totalUsers').textContent = fmt(u.clients + u.couriers + u.staff);
+  $('clientsCount').textContent = fmt(u.clients);
+  $('couriersCount').textContent = fmt(u.couriers);
+  $('staffCount').textContent = fmt(u.staff);
+  $('usersDelta').textContent = '+' + fmt(u.newThisMonth);
 }
 
-function renderUsers(){
-  const clients = DATA.users.clients + approvedCount('Client');
-  const couriers = DATA.users.couriers + approvedCount('Courier');
-  const staff = DATA.users.staff + approvedCount('Staff');
-
-  $('totalUsers').textContent = fmt(clients + couriers + staff);
-  $('clientsCount').textContent = fmt(clients);
-  $('couriersCount').textContent = fmt(couriers);
-  $('staffCount').textContent = fmt(staff);
-
-  const pct = DATA.users.deltaPct;
-  const delta = $('usersDelta');
-  delta.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(1).replace('.', ',') + '%';
-  delta.classList.toggle('down', pct < 0);
-}
-
-function renderDonut(){
+function renderDonut(routes){
   const circle = $('donutValue');
   const r = Number(circle.getAttribute('r'));
   const circumference = 2 * Math.PI * r;
-  const pct = DATA.routes.completedPct;
+  const pct = Math.round(routes.completedPct);
 
   circle.style.strokeDasharray = circumference;
   circle.style.strokeDashoffset = circumference;           // start empty
@@ -145,36 +123,47 @@ function renderDonut(){
 
   $('donutPct').textContent = pct + '%';
   $('routesDonut').setAttribute('aria-label', `Target routes: ${pct}% completed`);
+  $('routesText').textContent = `${routes.completed} of ${routes.total} routes`;
 }
 
-function renderFleet(){
-  $('activeOrders').textContent = DATA.fleet.activeOrders;
-  $('activeVehicles').textContent = DATA.fleet.activeVehicles;
+function renderFleet(fleet, couriers){
+  $('activeOrders').textContent = fmt(fleet.activeOrders);
+  $('activeVehicles').textContent = fmt(fleet.activeVehicles);
+  $('activeCouriers').textContent = fmt(couriers.onRoute);
+  $('approvedCouriers').textContent = `of ${fmt(couriers.approved)} approved`;
 }
 
-function renderSatisfaction(){
-  const s = DATA.satisfaction;
-  $('ratingValue').textContent = s.rating.toFixed(1);
-  $('positiveFeedback').textContent = s.positivePct;
-  $('ratingStars').setAttribute('aria-label', `Rated ${s.rating.toFixed(1)} out of 5`);
-  requestAnimationFrame(() => { $('starsFill').style.width = (s.rating / 5 * 100) + '%'; });
+function renderRevenue(rev){
+  $('revenueValue').textContent = fmtEur(rev.thisMonth);
+  $('revenueTotal').textContent = fmtEur(rev.total);
+
+  const delta = $('revenueDelta');
+  if (rev.lastMonth > 0){
+    const pct = (rev.thisMonth - rev.lastMonth) / rev.lastMonth * 100;
+    delta.textContent = (pct >= 0 ? '+' : '') + fmtPct(pct);
+    delta.classList.toggle('down', pct < 0);
+    $('revenueCompare').textContent = 'vs last month';
+  } else {
+    delta.textContent = '';
+    $('revenueCompare').textContent = 'no revenue last month';
+  }
 }
 
-function renderTasks(){
-  const t = DATA.tasks;
-  $('taskPct').textContent = t.completedPct + '%';
-  $('taskBar').setAttribute('aria-valuenow', t.completedPct);
-  $('deliveriesText').textContent = `${t.onRoute}/${t.totalDeliveries} Deliveries on route`;
-  requestAnimationFrame(() => { $('taskFill').style.width = t.completedPct + '%'; });
+function renderTasks(t){
+  const pct = Math.round(t.completedPct);
+  $('taskPct').textContent = pct + '%';
+  $('taskBar').setAttribute('aria-valuenow', pct);
+  $('deliveriesText').textContent = `${t.inTransit}/${t.active} Deliveries on route`;
+  requestAnimationFrame(() => { $('taskFill').style.width = pct + '%'; });
 }
 
-function renderTripsChart(){
-  const d = DATA.trips;
+function renderTripsChart(d){
   const W = 340, H = 190;
   const m = { l: 30, r: 12, t: 10, b: 28 };
   const iw = W - m.l - m.r;
   const ih = H - m.t - m.b;
-  const max = Math.ceil(Math.max(...d.request, ...d.completed) / 20) * 20;
+  const scale = niceScale(Math.max(...d.request, ...d.completed), true);
+  const max = scale.max;
   const n = d.labels.length;
 
   const x = i => m.l + (i * iw) / (n - 1);
@@ -187,7 +176,7 @@ function renderTripsChart(){
   });
 
   // Horizontal grid + y labels
-  for (let v = 0; v <= max; v += 20){
+  for (let v = 0; v <= max; v += scale.step){
     svg.append(svgEl('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: 'grid-line' }));
     const t = svgEl('text', { x: m.l - 6, y: y(v) + 3, 'text-anchor': 'end', class: 'axis-text' });
     t.textContent = v;
@@ -218,32 +207,159 @@ function renderTripsChart(){
   $('tripsChart').replaceChildren(svg);
 }
 
-/* ---------- 4. Pending approvals ---------- */
-function decide(approval, status){
-  if (status === 'pending') delete decisions[approval.id];
-  else decisions[approval.id] = status;
-  save(KEYS.decisions, decisions);
-  cmsSetAccountStatus(approval.id, status);
+const STATUS_LABEL_ORDER = {
+  pending_payment: 'Awaiting payment',
+  pending: 'Waiting for courier',
+  initiated: 'Initiated',
+  in_progress: 'In progress',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+  rto: 'Return to origin'
+};
 
-  renderApprovals();
-  renderUsers();
+function barRow(label, value, maxValue, cssClass, tooltip){
+  const width = maxValue > 0 ? Math.round(value / maxValue * 100) : 0;
+  const row = el('li', { class: 'bar-row' },
+    el('span', {}, label),
+    el('span', { class: 'bar-track' }, el('span', { class: `bar-fill ${cssClass}`, style: `width:${width}%` })),
+    el('span', { class: 'bar-count' }, String(value))
+  );
+  if (tooltip) row.setAttribute('title', tooltip);
+  return row;
+}
 
-  if (status === 'approved') toast(`${approval.name} approved as ${approval.role}`);
-  else if (status === 'rejected') toast(`${approval.name} was rejected`);
-  else toast(`Decision for ${approval.name} undone`);
+function renderStatusBars(orders){
+  const max = Math.max(...orders.byStatus.map(s => s.count), 0);
+  $('statusBars').replaceChildren(...orders.byStatus.map(s =>
+    barRow(STATUS_LABEL_ORDER[s.status] || s.status, s.count, max, s.status)
+  ));
+  $('ordersTotal').textContent = fmt(orders.total);
+}
+
+function renderVehicleBars(types){
+  const max = Math.max(...types.map(t => t.total), 0);
+  $('vehicleBars').replaceChildren(...types.map(t =>
+    barRow(t.type_name, t.total, max, '', `${t.approved} of ${t.total} approved`)
+  ));
+}
+
+function renderGainsChart(months){
+  const W = 340, H = 190;
+  const m = { l: 36, r: 12, t: 16, b: 28 };
+  const iw = W - m.l - m.r;
+  const ih = H - m.t - m.b;
+  const scale = niceScale(Math.max(...months.map(x => x.amount)), false);
+  const max = scale.max;
+  const n = months.length;
+  const slot = iw / n;
+  const barW = slot * 0.6;
+
+  const y = v => m.t + ih - (v / max) * ih;
+
+  const svg = svgEl('svg', {
+    viewBox: `0 0 ${W} ${H}`,
+    role: 'img',
+    'aria-label': `Bar chart with the gains of the last ${n} months`
+  });
+
+  for (let v = 0; v <= max + 1e-9; v += scale.step){
+    svg.append(svgEl('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: 'grid-line' }));
+    const t = svgEl('text', { x: m.l - 6, y: y(v) + 3, 'text-anchor': 'end', class: 'axis-text' });
+    t.textContent = '€' + Number(v.toFixed(2));
+    svg.append(t);
+  }
+
+  months.forEach((item, i) => {
+    const cx = m.l + slot * i + slot / 2;
+    const [yy, mm] = item.month.split('-').map(Number);
+    const label = new Date(yy, mm - 1, 1).toLocaleString('en-US', { month: 'short' });
+
+    const t = svgEl('text', { x: cx, y: H - 8, 'text-anchor': 'middle', class: 'axis-text' });
+    t.textContent = label;
+    svg.append(t);
+
+    const top = y(item.amount);
+    const bar = svgEl('rect', {
+      x: cx - barW / 2, y: top, width: barW, height: Math.max(0, m.t + ih - top), rx: 3, class: 'bar-gain'
+    });
+    const tip = svgEl('title');
+    tip.textContent = `${label} ${yy}: ${fmtEur(item.amount)}`;
+    bar.append(tip);
+    svg.append(bar);
+
+    if (item.amount > 0){
+      const v = svgEl('text', { x: cx, y: top - 4, 'text-anchor': 'middle', class: 'bar-value' });
+      v.textContent = Math.round(item.amount);
+      svg.append(v);
+    }
+  });
+
+  $('gainsChart').replaceChildren(svg);
+}
+
+function renderPerformance(p){
+  const mins = p.avgDeliveryMinutes;
+  if (mins === null) $('avgDelivery').textContent = '–';
+  else if (mins >= 60) $('avgDelivery').textContent = `${Math.floor(mins / 60)}h ${mins % 60}min`;
+  else $('avgDelivery').textContent = `${mins} min`;
+
+  $('rtoRate').textContent = fmtPct(p.rtoRatePct);
+  $('rtoText').textContent = `${p.rtoOrders} of ${p.totalOrders} orders`;
+}
+
+async function loadDashboard(){
+  const d = await api('dashboard');
+  renderUsers(d.users);
+  renderDonut(d.routes);
+  renderFleet(d.fleet, d.couriers);
+  renderRevenue(d.revenue);
+  renderTasks(d.tasks);
+  renderTripsChart(d.trips);
+  renderStatusBars(d.orders);
+  renderGainsChart(d.revenue.byMonth);
+  renderVehicleBars(d.fleet.vehiclesByType);
+  renderPerformance(d.performance);
+}
+
+/* ---------- 4. Pending approvals (staff and admin accounts) ---------- */
+const STATUS_LABEL = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
+const ROLE_LABEL = { staff: 'Staff', admin: 'Admin' };
+
+let approvals = [];
+let deciding = false;
+
+async function decide(a, status){
+  if (deciding) return;                       // ignore double clicks while the server answers
+  deciding = true;
+  try {
+    await api('decide', { method: 'POST', body: { user_id: a.user_id, status } });
+    await Promise.all([loadApprovals(), loadDashboard()]);
+
+    const role = ROLE_LABEL[a.role] || a.role;
+    if (status === 'approved') toast(`${a.name} approved as ${role}`);
+    else if (status === 'rejected') toast(`${a.name} was rejected`);
+    else toast(`Decision for ${a.name} undone`);
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    deciding = false;
+  }
 }
 
 function renderApprovals(){
   const body = $('approvalsBody');
   body.replaceChildren();
 
-  if (!DATA.approvals.length){
+  const pending = approvals.filter(a => a.account_status === 'pending').length;
+  $('pendingCount').textContent = `${pending} pending`;
+
+  if (!approvals.length){
     body.append(el('tr', {}, el('td', { class: 'empty', colspan: '6' }, 'No pending approvals.')));
     return;
   }
 
-  DATA.approvals.forEach(a => {
-    const status = decisions[a.id] || 'pending';
+  approvals.forEach(a => {
+    const status = a.account_status;
 
     const actions = el('div', { class: 'actions' });
     if (status === 'pending'){
@@ -263,19 +379,21 @@ function renderApprovals(){
     body.append(el('tr', {},
       el('td', {}, a.name),
       el('td', {}, a.email),
-      el('td', {}, a.role),
-      el('td', {}, formatDate(a.dateReceived)),
-      el('td', {}, el('span', { class: `status status-${status}` }, STATUS_LABEL[status])),
+      el('td', {}, ROLE_LABEL[a.role] || a.role),
+      el('td', {}, formatDate(a.created_at)),
+      el('td', {}, el('span', { class: `status status-${status}` }, STATUS_LABEL[status] || status)),
       el('td', {}, actions)
     ));
   });
+}
 
-  const pending = DATA.approvals.filter(a => !decisions[a.id]).length;
-  $('pendingCount').textContent = `${pending} pending`;
+async function loadApprovals(){
+  approvals = await api('approvals');
+  renderApprovals();
 }
 
 /* ---------- 5. Edit personal information ---------- */
-let profile = { ...DEFAULT_PROFILE, ...load(KEYS.profile, {}) };
+let profile = { name: '', email: '', phone: '', nif: '' };
 
 function renderProfile(){
   const first = profile.name.trim().split(/\s+/)[0] || 'Admin';
@@ -283,7 +401,13 @@ function renderProfile(){
   $('avatarInitial').textContent = first.charAt(0).toUpperCase();
 }
 
+async function loadProfile(){
+  profile = await api('profile');
+  renderProfile();
+}
+
 // Portuguese NIF: 9 digits, valid first digits and mod-11 check digit
+// (api/admin.php checks the same rule again)
 function isValidNif(nif){
   if (!/^\d{9}$/.test(nif)) return false;
   if (!/^(1|2|3|5|6|8|9|45|70|71|72|74|75|77|78|79)/.test(nif)) return false;
@@ -368,6 +492,7 @@ function setupProfileForm(){
   const dialog = $('profileDialog');
   const form = $('profileForm');
   const alertBox = $('formAlert');
+  let saving = false;
 
   function fillForm(){
     $('pfName').value = profile.name;
@@ -401,8 +526,9 @@ function setupProfileForm(){
     });
   });
 
-  form.addEventListener('submit', e => {
+  form.addEventListener('submit', async e => {
     e.preventDefault();                       // empty/invalid fields never get submitted
+    if (saving) return;
     const invalid = validateForm();
 
     if (invalid.length){
@@ -416,24 +542,193 @@ function setupProfileForm(){
     }
 
     const v = readValues();
-    profile = { name: v.name, email: v.email, phone: phoneField ? phoneField.getNumber() : v.phone.replace(/\s+/g, ''), nif: v.nif };
-    save(KEYS.profile, profile);              // the password is never stored in this prototype
-    renderProfile();
-    dialog.close();
-    toast(v.password ? 'Profile and password saved' : 'Profile saved');
+    saving = true;
+    try {
+      profile = await api('profile', {
+        method: 'POST',
+        body: {
+          name: v.name,
+          email: v.email,
+          phone: phoneField ? phoneField.getNumber() : v.phone.replace(/\s+/g, ''),
+          nif: v.nif,
+          password: v.password
+        }
+      });
+      renderProfile();
+      dialog.close();
+      toast(v.password ? 'Profile and password saved' : 'Profile saved');
+    } catch (err) {
+      alertBox.textContent = err.message;      // the server checks everything again
+      alertBox.hidden = false;
+      toast(err.message, true);
+    } finally {
+      saving = false;
+    }
   });
 
   // Close when clicking the dimmed backdrop
   dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
 }
 
+/* ---------- 6. Order pricing ---------- */
+const PRICE_FIELDS = [
+  { name: 'fee_base', input: 'prFeeBase', label: 'base fee' },
+  { name: 'rate_km',  input: 'prRateKm',  label: 'rate per km' },
+  { name: 'rate_kg',  input: 'prRateKg',  label: 'rate per kg' }
+];
+
+// "2,5" and "2.5" both work
+function readRate(id){
+  const raw = $(id).value.trim().replace(',', '.');
+  if (raw === '' || !/^\d+(\.\d{1,2})?$/.test(raw)) return null;
+  const n = Number(raw);
+  return n <= 10000 ? n : null;
+}
+
+// Same formula as the spec (and PricingService.php), with the spec's example order
+function updatePricingExample(){
+  const fee = readRate('prFeeBase'), km = readRate('prRateKm'), kg = readRate('prRateKg');
+  const out = $('pricingExample');
+  const price = (fee === null || km === null || kg === null)
+    ? '–'
+    : fmtEur(fee + 15 * km + Math.max(3, 0.02 * 200) * kg);
+  out.replaceChildren('Example order: 15 km, 3 kg, 0.02 m³ = ', el('b', {}, price));
+}
+
+function fillPricing(p){
+  $('prFeeBase').value = Number(p.fee_base).toFixed(2);
+  $('prRateKm').value = Number(p.rate_km).toFixed(2);
+  $('prRateKg').value = Number(p.rate_kg).toFixed(2);
+  PRICE_FIELDS.forEach(f => { $(f.input + 'Error').textContent = ''; $(f.input).setAttribute('aria-invalid', 'false'); });
+  updatePricingExample();
+}
+
+async function loadPricing(){
+  fillPricing(await api('pricing'));
+}
+
+function setupPricingForm(){
+  const form = $('pricingForm');
+  let saving = false;
+
+  PRICE_FIELDS.forEach(f => $(f.input).addEventListener('input', updatePricingExample));
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (saving) return;
+
+    const body = {};
+    let firstInvalid = null;
+    PRICE_FIELDS.forEach(f => {
+      const value = readRate(f.input);
+      const input = $(f.input);
+      const error = $(f.input + 'Error');
+      if (value === null){
+        error.textContent = `Enter the ${f.label} as a number, like 2.50 (max 2 decimals).`;
+        input.setAttribute('aria-invalid', 'true');
+        firstInvalid = firstInvalid || input;
+      } else {
+        error.textContent = '';
+        input.setAttribute('aria-invalid', 'false');
+        body[f.name] = value;
+      }
+    });
+    if (firstInvalid){
+      firstInvalid.focus();
+      toast('Some fields need your attention', true);
+      return;
+    }
+
+    saving = true;
+    try {
+      fillPricing(await api('pricing', { method: 'POST', body }));
+      toast('Prices saved');
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      saving = false;
+    }
+  });
+}
+
+/* ---------- 7. CSV import (export buttons are plain links to api/csv.php) ---------- */
+// Messages: "items" is an optional list of lines (one error per line)
+function csvShow(type, text, items){
+  const msg = $('csvMsg');
+  msg.className = 'csv-msg ' + type;
+  msg.replaceChildren(document.createTextNode(text));
+  if (items && items.length){
+    const ul = document.createElement('ul');
+    items.forEach(item => {
+      const li = document.createElement('li');
+      li.textContent = item;                 // textContent: never inject server text as HTML
+      ul.appendChild(li);
+    });
+    msg.appendChild(ul);
+  }
+  msg.hidden = false;
+}
+
+function setupImport(){
+  const btn = $('csvImportBtn');
+  const msg = $('csvMsg');
+
+  btn.addEventListener('click', async () => {
+    const fileInput = $('csvFile');
+    const table = $('csvTable').value;
+    const file = fileInput.files[0];
+
+    if (!file){
+      csvShow('err', 'Choose a .csv file first.');
+      return;
+    }
+
+    const body = new FormData();
+    body.append('file', file);
+
+    btn.disabled = true;
+    msg.hidden = true;
+    try {
+      const res = await fetch('../api/csv.php?action=import&table=' + encodeURIComponent(table), {
+        method: 'POST',
+        credentials: 'same-origin',
+        body
+      });
+      if (res.status === 401) throw sessionExpired();
+      const json = await res.json();
+
+      if (json.ok){
+        const n = json.data.imported;
+        csvShow('ok', n + (n === 1 ? ' row' : ' rows') + ' imported (' + table + ').');
+        fileInput.value = '';
+        toast('CSV imported: ' + n + ' row(s)');
+        // imported users and orders change the numbers on this page
+        Promise.all([loadDashboard(), loadApprovals()]).catch(() => {});
+      } else {
+        const lines = String(json.error).split(' | ');   // the server joins errors with " | "
+        csvShow('err', lines.length > 1
+          ? 'Import failed, nothing was saved. Fix these lines and try again:'
+          : 'Import failed, nothing was saved.', lines);
+      }
+    } catch (e) {
+      if (e.message !== 'Session expired') csvShow('err', 'Could not reach the server.');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
 /* ---------- Init ---------- */
-renderProfile();
-renderUsers();
-renderDonut();
-renderFleet();
-renderSatisfaction();
-renderTasks();
-renderTripsChart();
-renderApprovals();
-setupProfileForm();
+async function init(){
+  setupProfileForm();
+  setupPricingForm();
+  setupImport();
+
+  const results = await Promise.allSettled([loadProfile(), loadDashboard(), loadApprovals(), loadPricing()]);
+  const failed = results.find(r => r.status === 'rejected');
+  if (failed && failed.reason && failed.reason.message !== 'Session expired'){
+    toast(failed.reason.message, true);
+  }
+}
+
+init();

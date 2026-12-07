@@ -350,7 +350,7 @@ VALUES
   ('client@cms.pt',   '$2y$10$PyRpRHIWBXxyjKvH.rQRVO.DJskpBKdgipXfK.sQkearM6YoSm0j.', 'client@cms.pt',   'Ana Ferreira',  '+351912345601', '123456789', 'client',  'approved'),
   ('courier@cms.pt',  '$2y$10$E38n4970pnrYAGQ.2O1R8uXKelMF0uWvUQwN8V9LZJHFBggI7TzNq', 'courier@cms.pt',  'Ricardo Silva', '+351912345602', '234567890', 'courier', 'approved'),
   ('staff@cms.pt',    '$2y$10$4wadFNLgQvbV9iFuPhuUrOuauzbWaU25tPELIfJ.2QlIATEM.rpUq', 'staff@cms.pt',    'Miguel Costa',  '+351912345603', '345678901', 'staff',   'approved'),
-  ('admin@cms.pt',    '$2y$10$5Kz2lRRiLK4O.O9o.BTL7.5/axEPlK8OCZLdAH/I4EH66.vWKNyly', 'admin@cms.pt',    'Beatriz Lopes', '+351912345604', '456789012', 'admin',   'approved'),
+  ('admin@cms.pt',    '$2y$10$5Kz2lRRiLK4O.O9o.BTL7.5/axEPlK8OCZLdAH/I4EH66.vWKNyly', 'admin@cms.pt',    'Beatriz Lopes', '+351912345604', '456789014', 'admin',   'approved'),
   -- accounts waiting for approval
   ('courier2@cms.pt', '$2y$10$E38n4970pnrYAGQ.2O1R8uXKelMF0uWvUQwN8V9LZJHFBggI7TzNq', 'courier2@cms.pt', 'Tiago Almeida', '+351912345605', '567890123', 'courier', 'pending'),
   ('staff2@cms.pt',   '$2y$10$4wadFNLgQvbV9iFuPhuUrOuauzbWaU25tPELIfJ.2QlIATEM.rpUq', 'staff2@cms.pt',   'Sofia Mendes',  '+351912345606', '678901234', 'staff',   'pending'),
@@ -368,6 +368,10 @@ UPDATE `USER` SET approved_by = @staff, approved_at = NOW()
  WHERE username IN ('courier@cms.pt', 'courier3@cms.pt') AND approved_by IS NULL;
 UPDATE `USER` SET approved_by = @admin, approved_at = NOW()
  WHERE username = 'staff@cms.pt' AND approved_by IS NULL;
+
+-- The Admin page validates the NIF check digit; the first test data had an invalid admin NIF.
+-- Databases created before this fix are corrected here (safe to re-run).
+UPDATE `USER` SET nif = '456789014' WHERE username = 'admin@cms.pt' AND nif = '456789012';
 
 -- ---- Vehicle types ----
 INSERT IGNORE INTO VEHICLE_TYPE (vehicle_type_id, type_name, max_weight_kg, max_vol_m3) VALUES

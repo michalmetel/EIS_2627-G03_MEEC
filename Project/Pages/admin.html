@@ -36,10 +36,10 @@
       <a href="support.html">Support</a>
     </nav>
     <div class="user">
-      <div class="user-text"><strong id="greeting">Hello Ricardo!</strong><span>Admin</span></div>
+      <div class="user-text"><strong id="greeting">Hello!</strong><span>Admin</span></div>
       <button class="avatar" id="profileBtn" type="button"
               aria-label="Edit personal information" title="Edit personal information">
-        <span id="avatarInitial">R</span>
+        <span id="avatarInitial">A</span>
       </button>
       <a class="logout" href="login.html">Logout</a>
     </div>
@@ -62,8 +62,8 @@
           <h3 id="usersTitle">Total Users</h3>
           <p class="big-row">
             <span class="big" id="totalUsers">0</span>
-            <span class="delta" id="usersDelta">+0,0%</span>
-            <span class="muted">vs last month</span>
+            <span class="delta" id="usersDelta">+0</span>
+            <span class="muted">new this month</span>
           </p>
           <p class="sub">
             Clients: <b id="clientsCount">0</b> |
@@ -73,7 +73,7 @@
         </article>
 
         <article class="card kpi" aria-labelledby="tripsTitle">
-          <h3 id="tripsTitle">Trips &amp; Completed Orders</h3>
+          <h3 id="tripsTitle">Trips &amp; Completed Orders <span class="muted">(last 6 weeks)</span></h3>
           <div class="chart" id="tripsChart"></div>
           <ul class="legend" aria-hidden="true">
             <li><span class="legend-mark legend-request"></span>Request</li>
@@ -93,29 +93,29 @@
             </svg>
             <p class="donut-label"><span id="donutPct">0%</span><span>Completed</span></p>
           </div>
+          <p class="sub" id="routesText">0 of 0 routes</p>
         </article>
 
         <article class="card kpi" aria-labelledby="fleetTitle">
           <h3 id="fleetTitle">Orders &amp; Vehicles</h3>
           <ul class="stat-list">
             <li>Active orders: <b id="activeOrders">0</b></li>
-            <li>Active vehicles: <b id="activeVehicles">0</b></li>
+            <li>Vehicles on route: <b id="activeVehicles">0</b></li>
+            <li>Couriers on route: <b id="activeCouriers">0</b> <span class="muted" id="approvedCouriers"></span></li>
           </ul>
         </article>
       </div>
 
       <!-- Column 3 -->
       <div class="col">
-        <article class="card kpi" aria-labelledby="satTitle">
-          <h3 id="satTitle">Customer satisfaction</h3>
+        <article class="card kpi" aria-labelledby="revTitle">
+          <h3 id="revTitle">Revenue this month</h3>
           <p class="big-row">
-            <span class="big" id="ratingValue">0.0</span>
-            <span class="stars" id="ratingStars" role="img" aria-label="Rating">
-              <span class="stars-base" aria-hidden="true">★★★★★</span>
-              <span class="stars-fill" id="starsFill" aria-hidden="true">★★★★★</span>
-            </span>
+            <span class="big" id="revenueValue">€0.00</span>
+            <span class="delta" id="revenueDelta"></span>
+            <span class="muted" id="revenueCompare">vs last month</span>
           </p>
-          <p class="sub"><span id="positiveFeedback">0</span>% positive feedback</p>
+          <p class="sub">All time: <b id="revenueTotal">€0.00</b></p>
         </article>
 
         <article class="card kpi" aria-labelledby="taskTitle">
@@ -129,6 +129,34 @@
             <div class="progress-fill" id="taskFill"></div>
           </div>
           <p class="sub strong" id="deliveriesText">0/0 Deliveries on route</p>
+        </article>
+      </div>
+    </div>
+
+    <div class="dashboard dashboard-second">
+      <article class="card kpi" aria-labelledby="statusTitle">
+        <h3 id="statusTitle">Orders by status</h3>
+        <ul class="bar-list" id="statusBars"></ul>
+        <p class="sub"><b id="ordersTotal">0</b> orders in total</p>
+      </article>
+
+      <article class="card kpi" aria-labelledby="gainsTitle">
+        <h3 id="gainsTitle">Gains by month</h3>
+        <div class="chart" id="gainsChart"></div>
+      </article>
+
+      <div class="col">
+        <article class="card kpi" aria-labelledby="typeTitle">
+          <h3 id="typeTitle">Vehicles by type</h3>
+          <ul class="bar-list" id="vehicleBars"></ul>
+        </article>
+
+        <article class="card kpi" aria-labelledby="perfTitle">
+          <h3 id="perfTitle">Delivery performance</h3>
+          <ul class="stat-list">
+            <li>Average delivery time: <b id="avgDelivery">&ndash;</b></li>
+            <li>RTO rate: <b id="rtoRate">0%</b> <span class="muted" id="rtoText"></span></li>
+          </ul>
         </article>
       </div>
     </div>
@@ -156,6 +184,77 @@
           <tbody id="approvalsBody"></tbody>
         </table>
       </div>
+    </div>
+  </section>
+
+  <!-- ============ PRICING ============ -->
+  <section aria-labelledby="pricingTitle" id="pricing">
+    <h2 class="section-title" id="pricingTitle">Order Pricing</h2>
+    <div class="card panel">
+      <form id="pricingForm" novalidate>
+        <div class="field-row field-row-3">
+          <div class="field">
+            <label for="prFeeBase">Base fee (€)</label>
+            <input id="prFeeBase" name="fee_base" type="text" inputmode="decimal" required>
+            <p class="error" id="prFeeBaseError"></p>
+          </div>
+          <div class="field">
+            <label for="prRateKm">Rate per km (€)</label>
+            <input id="prRateKm" name="rate_km" type="text" inputmode="decimal" required>
+            <p class="error" id="prRateKmError"></p>
+          </div>
+          <div class="field">
+            <label for="prRateKg">Rate per kg (€)</label>
+            <input id="prRateKg" name="rate_kg" type="text" inputmode="decimal" required>
+            <p class="error" id="prRateKgError"></p>
+          </div>
+        </div>
+        <p class="sub" id="pricingExample">Example order: 15 km, 3 kg, 0.02 m³ = <b>€0.00</b></p>
+        <div class="panel-actions">
+          <button type="submit" class="btn">Save prices</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ CSV IMPORT / EXPORT ============ -->
+  <section aria-labelledby="csvTitle" id="csv">
+    <h2 class="section-title" id="csvTitle">Data: CSV Import / Export</h2>
+    <div class="card csv-card">
+
+      <div class="csv-part">
+        <h3>Export</h3>
+        <p class="muted">Download the current data as a .csv file (opens in Excel).</p>
+        <div class="csv-buttons">
+          <a class="btn" href="../api/csv.php?action=export&amp;table=users">Users</a>
+          <a class="btn" href="../api/csv.php?action=export&amp;table=vehicles">Vehicles</a>
+          <a class="btn" href="../api/csv.php?action=export&amp;table=orders">Orders</a>
+          <a class="btn" href="../api/csv.php?action=export&amp;table=staff">Staff</a>
+        </div>
+      </div>
+
+      <div class="csv-part">
+        <h3>Import</h3>
+        <p class="muted">Seed initial data from a .csv file. If any row is invalid, nothing is imported.</p>
+        <div class="csv-import-row">
+          <div class="field">
+            <label for="csvTable">Data type</label>
+            <select id="csvTable">
+              <option value="users">Users</option>
+              <option value="vehicles">Vehicles</option>
+              <option value="orders">Orders</option>
+              <option value="staff">Staff</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="csvFile">CSV file</label>
+            <input id="csvFile" type="file" accept=".csv">
+          </div>
+          <button class="btn" type="button" id="csvImportBtn">Import</button>
+        </div>
+        <div class="csv-msg" id="csvMsg" role="status" aria-live="polite" hidden></div>
+      </div>
+
     </div>
   </section>
 </main>
@@ -226,7 +325,6 @@
 
 <script src="https://unpkg.com/intl-tel-input@29.5.4/dist/js/intlTelInputWithUtils.min.js"></script>
 <script src="../Assets/js/phone.js"></script>
-<script src="../Assets/js/store.js"></script>
 <script src="../Assets/js/admin.js"></script>
 </body>
 </html>
