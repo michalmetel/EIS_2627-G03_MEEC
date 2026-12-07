@@ -1,0 +1,177 @@
+/* =========================================================
+   CMS – routes.css: WP2 route pooling block on CourierPage.html.
+   Uses the colours from common.css (--navy, --blue, --ok, --err...).
+   ========================================================= */
+
+.pool-card {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) 1.4fr;
+  gap: 24px;
+  padding: 22px;
+}
+
+.pool-h3 {
+  font-size: .95rem;
+  font-weight: 800;
+  color: var(--navy);
+  margin: 16px 0 8px;
+}
+.pool-h3:first-child { margin-top: 0; }
+
+/* Orders to choose */
+.pool-orders {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.pool-orders li label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.pool-orders li label:hover { border-color: var(--steel); }
+.pool-orders input { margin-top: 4px; accent-color: var(--blue); width: 16px; height: 16px; }
+.pool-orders input:checked + .pool-order { color: var(--navy); }
+.pool-orders li:has(input:checked) label { border-color: var(--blue); background: var(--soft); }
+.pool-order strong { font-weight: 800; }
+.pool-order small { display: block; color: var(--muted); font-size: .78rem; line-height: 1.4; }
+.pool-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: .7rem;
+  font-weight: 800;
+  background: var(--soft);
+  color: var(--blue-dark);
+}
+.pool-tag.started { background: var(--warn-bg); color: var(--warn); }
+.pool-empty { color: var(--muted); font-size: .88rem; padding: 6px 2px; }
+
+/* Vehicle */
+.pool-select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+}
+.pool-select:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.pool-hint { font-size: .78rem; color: var(--muted); margin-top: 4px; min-height: 1em; }
+
+/* Capacity bars */
+.pool-cap { display: grid; gap: 10px; margin-top: 14px; }
+.cap-row {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 4px 10px;
+  font-size: .82rem;
+  align-items: center;
+}
+.cap-row > span { font-weight: 700; color: var(--muted); }
+.cap-row > b { text-align: right; font-weight: 800; color: var(--navy); }
+.cap-bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  background: var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.cap-bar span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--ok);
+  border-radius: inherit;
+  transition: width .3s, background .3s;
+}
+.cap-bar span.near { background: var(--accent); }
+.cap-bar span.over { background: var(--err); }
+.cap-row.over > b { color: var(--err); }
+
+.pool-combine { width: 100%; margin-top: 14px; padding: 10px 18px; font-size: .9rem; }
+.pool-combine:focus-visible, .pool-routes button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Pooled routes list */
+.pool-routes ul { list-style: none; display: grid; gap: 8px; }
+.pool-routes li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  font-size: .84rem;
+}
+.pool-routes li.shown { border-color: var(--blue); background: var(--soft); }
+.pool-routes li span { flex: 1; }
+.pool-routes li small { display: block; color: var(--muted); }
+
+/* Map side */
+.pool-mapside { display: flex; flex-direction: column; min-width: 0; }
+#poolMap {
+  height: 340px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--soft);
+  z-index: 0;
+}
+.pool-summary {
+  margin-top: 10px;
+  font-size: .86rem;
+  color: var(--muted);
+}
+.pool-summary b { color: var(--navy); }
+.pool-summary .warn { color: var(--warn); font-weight: 700; }
+
+.pool-stops {
+  list-style: none;
+  margin-top: 10px;
+  display: grid;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.pool-stops li {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 10px;
+  align-items: center;
+  font-size: .84rem;
+}
+.pool-stops li small { color: var(--muted); }
+
+/* Numbered markers (map and stop list) */
+.stop-num {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(20, 40, 75, .35);
+  font-size: .75rem;
+  font-weight: 800;
+  color: #fff;
+}
+.stop-num.pickup  { background: var(--ok); }
+.stop-num.dropoff { background: var(--accent); color: var(--navy); }
+.stop-num.start   { background: var(--blue); }
+.pool-marker { background: none; border: 0; }
+
+@media (max-width: 960px) {
+  .pool-card { grid-template-columns: 1fr; }
+  #poolMap { height: 280px; }
+}
+
+.pool-tag.auto { background: var(--ok-bg); color: var(--ok); }
+.pool-tag[hidden] { display: none; }

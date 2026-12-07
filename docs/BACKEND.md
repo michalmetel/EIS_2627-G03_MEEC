@@ -101,6 +101,16 @@ Endpoints already done: `login.php` (POST), `logout.php` (POST), `me.php` (GET),
 - **WP1:** after a payment succeeds and the order becomes `pending`, call `DispatchService::run();` so the first offer goes out immediately.
 - Test orders: `http://localhost:8000/tests/new_order.php?from=maia&to=feup` (debug only, delete before submission).
 
+**WP2 – route pooling** (`RouteService` / `RouteRepository`, tables `ROUTE`, `ROUTE_ORDER`), courier-only, `api/routes.php`:
+- `GET` – the courier's vehicles, open orders (`initiated` / `in_progress`) and pooled routes (stops in order, km, road line for Leaflet).
+- `POST { "action": "preview", "order_ids": [3, 10], "vehicle_id": 2 }` – checks and plans, saves nothing.
+- `POST { "action": "pool", ... }` – same checks, then moves the orders onto one route (one transaction; empty routes are deleted).
+- `POST { "action": "split", "route_id": 1 }` – undo: orders not picked up yet go back to one route each.
+- Rules: the orders must be the courier's open orders; total weight and volume ≤ vehicle limit (the smaller of `VEHICLE` and `VEHICLE_TYPE`); a route that already started keeps its vehicle; 2–10 orders.
+- Itinerary: nearest stop first from the courier's position (last drop-off), a drop-off only after its pickup. `ROUTE_ORDER.stop_sequence` = delivery order.
+- **Shared OSRM function:** `RoadDistanceService::route([['lat'=>..,'lng'=>..], ...])` → `km`, `minutes`, `geometry`, `road` (false = OSRM down, straight lines). Works with 2 points, so pricing can use it for the order distance.
+- `CourierService::start()` now checks the load of the whole route, and `courier-active-order.php` follows the route's delivery order.
+
 **Captcha (Cloudflare Turnstile)** – `CaptchaService::verify($token)`:
 - `POST captcha-verify.php` `{ "token": "..." }` – the register form calls it before saving the account.
 - Uses `turnstile_secret` from `config.php` (same as `config.example.php`; if the line is missing the team secret is used anyway). Widget hostnames: `localhost`, `127.0.0.1`.

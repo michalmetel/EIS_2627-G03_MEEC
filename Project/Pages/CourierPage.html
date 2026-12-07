@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="../Assets/css/common.css">
 <link rel="stylesheet" href="../Assets/css/courier.css">
 <link rel="stylesheet" href="../Assets/css/dispatch.css">
+<link rel="stylesheet" href="../Assets/css/routes.css">
 </head>
 <body>
 
@@ -178,6 +179,50 @@
     </section>
   </div>
 
+  <!-- WP2: route pooling (filled by routes.js) -->
+  <section class="table-section pool-section" id="poolSection" aria-labelledby="poolTitle">
+    <div class="section-head">
+      <h2 class="h2" id="poolTitle">Route pooling</h2>
+      <p>Combine the orders you accepted into one trip.</p>
+    </div>
+
+    <div class="card pool-card">
+      <div class="pool-side">
+        <h3 class="pool-h3">1. Choose orders</h3>
+        <ul class="pool-orders" id="poolOrders" aria-label="Orders you can combine"></ul>
+
+        <h3 class="pool-h3"><label for="poolVehicle">2. Vehicle</label></h3>
+        <select id="poolVehicle" class="pool-select"></select>
+        <p class="pool-hint" id="poolVehicleHint"></p>
+
+        <div class="pool-cap" aria-live="polite">
+          <div class="cap-row">
+            <span>Weight</span><b id="capKgText">—</b>
+            <div class="cap-bar"><span id="capKgBar"></span></div>
+          </div>
+          <div class="cap-row">
+            <span>Volume</span><b id="capM3Text">—</b>
+            <div class="cap-bar"><span id="capM3Bar"></span></div>
+          </div>
+        </div>
+
+        <p class="msg" id="poolMsg" role="alert"></p>
+        <button type="button" class="btn btn-blue pool-combine" id="poolCombine" disabled>Combine route</button>
+
+        <div class="pool-routes" id="poolRoutesBox" hidden>
+          <h3 class="pool-h3">Your pooled routes</h3>
+          <ul id="poolRoutes"></ul>
+        </div>
+      </div>
+
+      <div class="pool-mapside">
+        <div id="poolMap" role="region" aria-label="Map of the pooled route"></div>
+        <div class="pool-summary" id="poolSummary">Choose at least 2 orders to see the route.</div>
+        <ol class="pool-stops" id="poolStops" aria-label="Stops in order"></ol>
+      </div>
+    </div>
+  </section>
+
   <!-- Order queue -->
   <section class="table-section" aria-labelledby="queueTitle">
     <div class="section-head">
@@ -270,5 +315,6 @@
 <script src="../Assets/js/store.js"></script>
 <script src="../Assets/js/courier.js"></script>
 <script src="../Assets/js/dispatch.js"></script>
+<script src="../Assets/js/routes.js"></script>
 </body>
 </html>

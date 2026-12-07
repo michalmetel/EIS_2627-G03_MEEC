@@ -57,10 +57,12 @@ class CourierService
         if (!(int) $vehicle['usable']) {
             Response::error('This vehicle is not approved or its documents expired', 409);
         }
-        $load = DispatchRepository::orderLoad($orderId);
+        // WP2: a pooled route carries several orders, so check the load of the whole route
+        // (all its open orders), not only this order.
+        $load = RouteRepository::openLoad((int) $order['route_id']);
         if ((float) $load['weight_kg'] > (float) $vehicle['max_weight_kg']
             || (float) $load['volume_m3'] > (float) $vehicle['max_vol_m3']) {
-            Response::error("This order doesn't fit in the {$vehicle['model']}. Pick a larger vehicle.", 409);
+            Response::error("The orders on this route don't fit in the {$vehicle['model']}. Pick a larger vehicle.", 409);
         }
 
         // WP4 (re-weighting): the courier weighs the parcel at pickup. If the real weight is

@@ -193,7 +193,9 @@ class DispatchRepository
                JOIN ROUTE_ORDER ro ON ro.route_id = r.route_id
                JOIN `ORDER` o      ON o.order_id  = ro.order_id
               WHERE r.courier_id = ? AND o.status IN ('initiated', 'in_progress')
-              ORDER BY ro.assigned_at DESC, o.order_id DESC
+              -- WP2: on a pooled route, show the order already picked up first, then follow the
+              -- route's delivery order (stop_sequence); otherwise the most recently assigned.
+              ORDER BY (o.status = 'in_progress') DESC, ro.stop_sequence, ro.assigned_at DESC, o.order_id DESC
               LIMIT 1"
         );
         $stmt->execute([$courierId]);
