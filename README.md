@@ -16,9 +16,23 @@ Options: `--port 9000` to choose another port, `--no-browser` to not open the br
 
 ## Login
 
-The Courier, Staff and Admin pages ask for a login first (`Project/Assets/js/auth.js`). The Client page is public and only asks for a login when an order is submitted; the order is kept and sent after the login. There is no backend yet, so any valid email with a password of 6+ characters is accepted, and the check only runs in the browser. It has to move to the server in the backend sprint.
+The Courier, Staff and Admin pages ask for a login first (`Project/Assets/js/auth.js`). The Client page is public and only asks for a login when an order is submitted; the order is kept and sent after the login.
 
-Until then `Project/Assets/js/store.js` keeps sample data in the browser's `localStorage`, so the pages work together: couriers who register appear on the Staff page, staff and admins on the Admin page, and they can log in once approved. New certificates alert Staff, and new orders can be tracked. Passwords, phones and NIFs are never stored.
+Everything is checked on the server, in the database:
+
+- **Login** – `api/login.php` compares the password with its bcrypt hash (`password_verify`).
+- **Register** – `api/register.php` creates the account with a hashed password (`password_hash`) and checks the captcha on the server. Clients can log in right away. Couriers send their ID card and criminal record and wait for staff; staff and admin accounts wait for an admin.
+- **Staff page** – `api/couriers.php` and `api/vehicles.php` list pending couriers and vehicles and save the approve/reject decisions. Documents open through `api/courier-document.php` (staff and admins only). Couriers renew vehicle certificates with `api/vehicle-documents.php`, which alerts staff.
+
+- **Forgot password** – "Forgot password?" on the login page emails a one-time link (valid 30 minutes, only a hash of it is stored). No API key needed:
+  - **Docker:** the email lands in the Mailpit inbox at http://localhost:8025.
+  - **XAMPP:** the email is saved as a text file in `Project/uploads/emails/`; open it and click the link. (Optional: run Mailpit on Windows and set `smtp_host` to `127.0.0.1` in `config.php` to get the inbox too.)
+
+- **My Account** – clicking your name or photo in the header opens `account.html` (`api/account.php`): see your data, change name/phone/NIF, change the password (current password needed, a notice email is sent) and change the email (current password needed; it only changes after the link sent to the new address is opened, and the old address is told).
+- **New tables** (`PASSWORD_RESET`, `EMAIL_CHANGE`) are in `cms.sql`, and the server also creates them by itself if an older database doesn't have them yet, so nobody needs to re-import.
+- **Errors** are always shown as plain sentences. Technical details only go to the PHP error log (XAMPP: `xampp/php/logs/php_error_log`, Docker: `docker compose logs web`).
+
+Test accounts (from `database/cms.sql`): `client@cms.pt`, `courier@cms.pt`, `staff@cms.pt`, `admin@cms.pt`.
 
 ## Styles
 
