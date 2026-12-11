@@ -4,23 +4,51 @@
 //   <script src="../Assets/js/auth.js" data-role="courier"></script>
 // Without data-role the page stays public and only the Logout button is handled
 // (the client page: it asks for a login when an order is submitted, see client.js).
-// Frontend only for now: it stops normal navigation but is not real security,
-// the server has to check the session once there is a backend.
+// The server decides who is logged in: the page asks api/me.php (it reads the PHP session)
+// and stays hidden until the server confirms the right role. data-role="any" = any logged-in user.
 (function () {
   const required = document.currentScript.dataset.role;
 
-  function guard() {
-    const role = sessionStorage.getItem('cmsRole');
-    // data-role="any": any logged-in user (the My Account page)
-    const allowed = required === 'any' ? !!role : role === required;
-    if (required && !allowed) {
-      // hide the page so it doesn't flash before the redirect
-      document.documentElement.style.visibility = 'hidden';
-      window.location.replace(required === 'any' ? 'login.html' : 'login.html?role=' + required);
+  function goToLogin() {
+    ['cmsRole', 'cmsName', 'cmsEmail'].forEach(function (key) {
+      sessionStorage.removeItem(key);
+    });
+    window.location.replace(required === 'any' ? 'login.html' : 'login.html?role=' + required);
+  }
+
+  function onReady(fn) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', fn);
+    } else {
+      fn();
     }
   }
 
+  function guard() {
+    if (!required) return;
+
+    // hide the page so it doesn't flash before the server answers
+    document.documentElement.style.visibility = 'hidden';
+
+    fetch('../api/me.php', { credentials: 'same-origin' })
+      .then(function (res) { return res.json(); })
+      .then(function (json) {
+        if (!json.ok || (required !== 'any' && json.data.role !== required)) {
+          goToLogin(); // not logged in (401) or logged in with another role
+          return;
+        }
+        // other scripts (client.js, home.js) still read these
+        sessionStorage.setItem('cmsRole', json.data.role);
+        sessionStorage.setItem('cmsName', json.data.name);
+        sessionStorage.setItem('cmsEmail', json.data.email);
+        document.documentElement.style.visibility = '';
+        onReady(showUser);
+      })
+      .catch(goToLogin); // server not reachable
+  }
+
   guard();
+  if (!required) onReady(showUser);
 
   // the Back button can restore a page from memory without running this script again
   window.addEventListener('pageshow', function (e) {
@@ -28,7 +56,7 @@
   });
 
   // the name of whoever logged in (the admin page shows its own editable profile)
-  document.addEventListener('DOMContentLoaded', function () {
+  function showUser() {
     const name = sessionStorage.getItem('cmsName');
     const text = document.querySelector('.user-text strong:not(#greeting)');
     const avatar = document.querySelector('span.avatar');
@@ -49,7 +77,7 @@
       if (box) link.appendChild(box);
       link.appendChild(avatar);
     }
-  });
+  }
 
   document.addEventListener('click', function (e) {
     if (e.target.closest('.logout')) {

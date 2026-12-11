@@ -54,15 +54,4 @@ class UserRepository
             "INSERT INTO COURIER_DOCUMENT (user_id, doc_type, file_path, status) VALUES (?, ?, ?, 'pending')"
         )->execute([$userId, $docType, $filePath]);
     }
-
-    // Used only by dev-login.php
-    public static function findFirstApprovedByRole(string $role): ?array
-    {
-        $stmt = Database::get()->prepare(
-            "SELECT * FROM `USER` WHERE role = ? AND account_status = 'approved' ORDER BY user_id LIMIT 1"
-        );
-        $stmt->execute([$role]);
-        $user = $stmt->fetch();
-        return $user ?: null;
-    }
 }

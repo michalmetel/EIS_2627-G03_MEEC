@@ -220,7 +220,7 @@ const phoneField = setupPhone(document.getElementById('registerPhone'));
 
 
 // Turnstile only draws itself while visible, so it waits for the register form.
-// The token is checked by the server (api/captcha-verify.php) before the account is saved.
+// The token is checked by the server (api/register.php) before the account is saved.
 let captchaToken = '';
 let captchaWidget = null;
 

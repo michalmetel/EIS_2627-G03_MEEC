@@ -24,5 +24,5 @@ return [
     'smtp_host' => 'mailpit',
     'smtp_port' => 1025,
     'mail_from' => 'no-reply@cms.local',
-    'debug'   => true,
+    'debug'   => false,
 ];

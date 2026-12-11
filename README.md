@@ -1,18 +1,10 @@
-# ParcelApp
+# Courier Management System (CMS) – Team G03
+
+Web app for ordering and delivering parcels: HTML, CSS and JavaScript in the browser, PHP (3 tiers: `api/` → `app/BLL` → `app/DAL`) and a MySQL database.
 
 ## Run the site
 
-From the project folder:
-
-```
-python3 run.py
-```
-
-On Windows (PowerShell or cmd) use `python run.py`. It starts the web server and opens the home page in your browser. Press `Ctrl+C` to stop it. Only Python 3 is needed, nothing to install.
-
-Use the server instead of opening the HTML files directly: OpenStreetMap doesn't load map tiles for pages opened from disk.
-
-Options: `--port 9000` to choose another port, `--no-browser` to not open the browser.
+The backend needs PHP and MySQL, so **do not use `python3 run.py`** for anything that calls `api/` (it only serves static files). Use XAMPP or Docker (see "Database" below and `docs/BACKEND.md`). On a Mac with Homebrew, from the repo folder: `php -S localhost:8000`, then open `http://localhost:8000/Project/Pages/HomePage.html`.
 
 ## Login
 

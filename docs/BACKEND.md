@@ -10,7 +10,7 @@ brew services start mysql
 
 **Database** – import the SQL files from `database/` (phpMyAdmin → Import, or):
 ```
-mysql -u root < database/00_core_temp.sql
+mysql -u root < database/cms.sql
 ```
 
 **Config** – copy the example and put your own DB data there (password is empty on a fresh XAMPP/Homebrew):
@@ -92,7 +92,7 @@ if (json.ok) { /* use json.data */ } else { alert(json.error); }
 | Database connection | `Database::get()` (only inside DAL) |
 | Order price | `PricingService::calculate($distanceKm, $weightKg, $volumeM3)` → array with `total` and the breakdown |
 
-Endpoints already done: `login.php` (POST), `logout.php` (POST), `me.php` (GET), `dev-login.php` (GET).
+Endpoints already done: `login.php` (POST), `logout.php` (POST), `me.php` (GET), `register.php` (POST).
 
 **WP3 – dispatch queue** (`DispatchService` / `DispatchRepository`, table `DISPATCH_OFFER`):
 - `GET dispatch-offer.php` (courier) – the offer the courier must answer now, or `null`. Each call also moves the queue forward (expires old offers, offers waiting orders to the nearest courier).
@@ -112,9 +112,9 @@ Endpoints already done: `login.php` (POST), `logout.php` (POST), `me.php` (GET),
 - `CourierService::start()` now checks the load of the whole route, and `courier-active-order.php` follows the route's delivery order.
 
 **Captcha (Cloudflare Turnstile)** – `CaptchaService::verify($token)`:
-- `POST captcha-verify.php` `{ "token": "..." }` – the register form calls it before saving the account.
+- `POST register.php` checks the captcha on the server (field `captcha_token`) before creating the account.
 - Uses `turnstile_secret` from `config.php` (same as `config.example.php`; if the line is missing the team secret is used anyway). Widget hostnames: `localhost`, `127.0.0.1`.
-- **Whoever builds `register.php`:** call `CaptchaService::verify()` there before creating the user, and drop the separate call from `login.js` – a token works only once.
+- The captcha is checked only inside `register.php` (a token works only once).
 
 **Courier cockpit** (`CourierService` / `CourierRepository`), all courier-only:
 - `GET courier-vehicles.php` – the courier's vehicles (`usable` = approved + documents valid).
@@ -138,10 +138,6 @@ Password for all: `password123`
 | courier | courier@cms.pt |
 | staff | staff@cms.pt |
 | admin | admin@cms.pt |
-
-**Quick login without the form** (only while `debug` is true):
-`http://localhost:8000/Project/api/dev-login.php?role=courier` – then open your page in the same browser.
-This file will be deleted before submission.
 
 ## 7. Database while Hugo is away
 

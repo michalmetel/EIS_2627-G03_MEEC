@@ -28,5 +28,5 @@ return [
     'smtp_host' => '',
     'smtp_port' => 1025,
     'mail_from' => 'no-reply@cms.local',
-    'debug'   => true,   // true = show error details; set to false before submission
+    'debug'   => false,  // true = show error details (only while developing)
 ];
