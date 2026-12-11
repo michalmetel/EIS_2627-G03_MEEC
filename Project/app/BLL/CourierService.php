@@ -65,8 +65,9 @@ class CourierService
             Response::error("The orders on this route don't fit in the {$vehicle['model']}. Pick a larger vehicle.", 409);
         }
 
-        // WP4 (re-weighting): the courier weighs the parcel at pickup. If the real weight is
-        // higher than declared, WP4 starts the RTO flow here instead of continuing.
+        // WP4 (re-weighting): the courier weighs the parcel with api/reweigh.php while the order is
+        // initiated or in_progress (ReweighService). If the real weight is too high the order goes
+        // to 'rto', so start()/complete() refuse it until the client pays the extra fee.
 
         self::run(fn() => CourierRepository::startDelivery($courierId, $orderId, (int) $order['route_id'], $vehicleId));
     }

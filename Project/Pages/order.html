@@ -84,6 +84,14 @@
           <h2>Your shipment is on hold</h2>
           <p id="rtoReason"></p>
           <p>Amount due: <b id="rtoDue"></b></p>
+          <p><small>The parcel weighed more than declared, so the price was recalculated. The amount due is the price difference plus the distance back to the origin. Once paid, the courier continues the delivery.</small></p>
+          <div id="rtoPayBox" hidden>
+            <button type="button" class="payment-btn" id="rtoPayBtn">Pay</button>
+            <a id="rtoCheckoutLink" class="payment-btn" target="_blank" rel="noopener noreferrer" hidden>Open test checkout ↗</a>
+            <button type="button" class="payment-btn payment-secondary" id="rtoVerifyBtn">Check payment</button>
+            <p id="rtoPayMsg" role="status" class="msg"></p>
+            <small>Test payment only. No real money is charged.</small>
+          </div>
         </div>
 
         <div class="card">

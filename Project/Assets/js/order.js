@@ -130,6 +130,7 @@ function show(order) {
     document.getElementById('rtoCard').hidden = false;
     document.getElementById('rtoReason').textContent = order.rto.reason;
     document.getElementById('rtoDue').textContent = euro(order.rto.amount_due);
+    if (order.rto.amount_due > 0) setupRtoPayment(order);
   }
 
   if (order.status === 'pending_payment') setupPayment(order);
@@ -209,4 +210,52 @@ function setupPayment(order) {
   }
   pay.addEventListener('click', () => requestPayment('start'));
   verify.addEventListener('click', () => requestPayment('verify'));
+}
+
+// WP4: pay the extra fee of an order on hold (Return to Origin) through MockGateway.
+// PHP asks the gateway itself whether it was paid, then releases the order to the courier.
+function setupRtoPayment(order) {
+  const box = document.getElementById('rtoPayBox');
+  const pay = document.getElementById('rtoPayBtn');
+  const link = document.getElementById('rtoCheckoutLink');
+  const verify = document.getElementById('rtoVerifyBtn');
+  const msg = document.getElementById('rtoPayMsg');
+  box.hidden = false;
+  pay.textContent = 'Pay ' + euro(order.rto.amount_due);
+
+  async function request(action) {
+    pay.disabled = verify.disabled = true;
+    msg.className = 'msg';
+    msg.textContent = 'Contacting MockGateway…';
+    try {
+      const res = await fetch('../api/rto-payment.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: action, order_id: order.order_id })
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Payment request failed');
+      if (action === 'start') {
+        link.href = json.data.url;
+        link.hidden = false;
+        msg.textContent = 'Open the test checkout, choose a result, then return here and check payment.';
+      } else if (json.data.status === 'success') {
+        msg.textContent = 'Fee paid! Your parcel is back on its way.';
+        window.location.reload();
+      } else if (json.data.status === 'failed') {
+        link.hidden = true;
+        msg.textContent = 'Payment failed. You can try again.';
+        msg.className = 'msg error';
+      } else {
+        msg.textContent = 'Payment is still pending. Complete the checkout and check again.';
+      }
+    } catch (err) {
+      msg.textContent = err.message;
+      msg.className = 'msg error';
+    } finally {
+      pay.disabled = verify.disabled = false;
+    }
+  }
+  pay.addEventListener('click', () => request('start'));
+  verify.addEventListener('click', () => request('verify'));
 }
