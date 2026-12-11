@@ -658,8 +658,8 @@ document.getElementById('orderForm').addEventListener('submit', function (e) {
         dest: [c.destLat, c.destLng],
         products: products
       })
-    });
-    const json = await res.json();
+    }).catch(() => { throw new Error('Cannot connect to the server. Please try again.'); });
+    const json = await res.json().catch(() => ({ ok: false, error: 'Unexpected answer from the server. Please try again.' }));
     if (!json.ok) throw new Error(json.error || 'Could not create order.');
 
     const order = json.data;

@@ -6,7 +6,7 @@ class Request
     public static function requireMethod(string $method): void
     {
         if ($_SERVER['REQUEST_METHOD'] !== $method) {
-            Response::error('Use ' . $method, 405);
+            Response::error('This action is not available this way. Please use the page buttons.', 405);
         }
     }
 
@@ -23,7 +23,7 @@ class Request
     {
         foreach ($fields as $field) {
             if (!isset($data[$field]) || trim((string) $data[$field]) === '') {
-                Response::error('Missing field: ' . $field, 422);
+                Response::error('Some information is missing (' . str_replace('_', ' ', $field) . '). Please fill in the form and try again.', 422);
             }
         }
     }

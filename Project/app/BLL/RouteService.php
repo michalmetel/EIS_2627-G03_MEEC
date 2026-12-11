@@ -66,6 +66,8 @@ class RouteService
                 $plan['sequence'],
                 $plan['old_routes']
             );
+        } catch (PDOException $e) {
+            throw $e;   // database error: generic message from bootstrap.php
         } catch (RuntimeException $e) {
             Response::error($e->getMessage(), 409);
         }
@@ -81,6 +83,8 @@ class RouteService
         }
         try {
             $moved = RouteRepository::split($courierId, $routeId);
+        } catch (PDOException $e) {
+            throw $e;   // database error: generic message from bootstrap.php
         } catch (RuntimeException $e) {
             Response::error($e->getMessage(), 409);
         }

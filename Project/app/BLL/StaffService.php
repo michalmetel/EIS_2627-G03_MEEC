@@ -125,6 +125,8 @@ class StaffService
     {
         try {
             $step();
+        } catch (PDOException $e) {
+            throw $e;   // database error: generic message from bootstrap.php
         } catch (RuntimeException $e) {
             Response::error($e->getMessage(), 409);
         }

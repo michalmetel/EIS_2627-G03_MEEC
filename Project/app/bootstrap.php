@@ -18,9 +18,11 @@ spl_autoload_register(function (string $class) {
 $config = require __DIR__ . '/../config/config.php';
 
 // Any uncaught error becomes a JSON 500 response instead of an HTML error page.
-set_exception_handler(function (Throwable $e) use ($config) {
-    $message = $config['debug'] ? $e->getMessage() : 'Server error';
-    Response::error($message, 500);
+// Users only ever see a plain sentence; the technical details (SQL errors, file names...)
+// go to the PHP error log (XAMPP: xampp/php/logs, Docker: docker compose logs web).
+set_exception_handler(function (Throwable $e) {
+    error_log('[CMS] ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+    Response::error('Something went wrong on our side. Please try again in a moment.', 500);
 });
 
 // Session cookie: not readable from JavaScript, not sent from other sites.
