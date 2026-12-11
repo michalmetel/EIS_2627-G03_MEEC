@@ -123,3 +123,8 @@ tbody tr:hover { background: var(--soft); }
   .section-title { font-size: 1.2rem; }
   thead th, tbody td { padding: 12px; }
 }
+
+/* Documents ending within 30 days (from the database) */
+.alert-soon { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+a.doc { text-decoration: none; }
+.muted { color: var(--muted); }

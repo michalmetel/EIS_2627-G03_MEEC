@@ -1,35 +1,15 @@
 /* =========================================================
    CMS – Courier Management System
    staff.js: behaviour for StaffPage.html (staff panel).
-   Data below is sample data; replace with an API call later.
+   Data comes from the backend: api/couriers.php and api/vehicles.php.
    ========================================================= */
 
 'use strict';
 
-/* ---------- Sample data ---------- */
-// status: 'pending' | 'review' | 'approved' | 'rejected'
-const couriers = [
-  {
-    id: 1,
-    name: 'Maria Silva',
-    email: 'mariasilva@gmail.com',
-    documents: ['ID card', 'Criminal record'],
-    dateReceived: '2026-10-06',
-    status: 'pending'
-  },
-];
-
-// Store expiry DATES (YYYY-MM-DD); Valid/Expired is computed below.
-// People who asked for a courier account on the register form
-cmsAccounts().filter(a => a.role === 'courier').forEach(a => couriers.push({
-  id: a.id, name: a.name, email: a.email, documents: a.documents, dateReceived: a.dateReceived, status: a.status
-}));
-
-const vehicles = [
-  { plate: 'AA-00-XX', model: 'Renault Kangoo', type: 'Van', insuranceExpiry: '2026-10-01', inspectionExpiry: '2027-05-12', status: 'pending' },
-  { plate: 'AA-99-XX', model: 'MAN TGL', type: 'Truck', insuranceExpiry: '2027-02-04', inspectionExpiry: '2026-10-01', status: 'pending' },
-  { plate: 'BC-12-DE', model: 'Honda PCX', type: 'Moto', insuranceExpiry: '2027-06-30', inspectionExpiry: '2027-03-15', status: 'pending' }
-];
+// Filled from the server. status: 'pending' until staff decide ('approved' | 'rejected').
+let couriers = [];
+let vehicles = [];
+let alerts = [];
 
 const STATUS_LABEL = { pending: 'Pending', review: 'In review', approved: 'Approved', rejected: 'Rejected' };
 
@@ -59,6 +39,7 @@ function formatDate(iso){
 }
 
 function isExpired(iso){
+  if (!iso) return false;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   return parseISO(iso) < today;
@@ -89,16 +70,17 @@ function toast(text){
 /* ---------- Couriers table ---------- */
 const FILE_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>`;
 
-function docButton(courier, name){
-  const btn = el('button', {
+function docButton(courier, doc){
+  const link = el('a', {
     class: 'doc',
-    type: 'button',
-    'aria-label': `Open ${name} of ${courier.name}`,
-    onclick: () => toast(`Opening "${name}" of ${courier.name} (not implemented yet)`)
+    href: '../api/courier-document.php?id=' + encodeURIComponent(doc.document_id),
+    target: '_blank',
+    rel: 'noopener',
+    'aria-label': `Open ${doc.label} of ${courier.name}`
   });
-  btn.innerHTML = FILE_ICON;               // static, trusted markup only
-  btn.append(el('span', {}, name));
-  return btn;
+  link.innerHTML = FILE_ICON;              // static, trusted markup only
+  link.append(el('span', {}, doc.label));
+  return link;
 }
 
 function renderCouriers(){
@@ -111,59 +93,37 @@ function renderCouriers(){
   }
 
   couriers.forEach(c => {
-    const done = c.status === 'approved' || c.status === 'rejected';
+    const done = c.status !== 'pending';
+    const approve = el('button', { class: 'btn', type: 'button', onclick: () => decideCourier(c, 'approve') }, 'Approve');
+    const reject = el('button', { class: 'btn btn-red', type: 'button', onclick: () => decideCourier(c, 'reject') }, 'Reject');
+    if (done){ approve.disabled = true; reject.disabled = true; }
 
-    // Review comes first: once the documents are in review the courier can be approved
-    const review = el('button', {
-      class: 'btn', type: 'button',
-      onclick: () => (c.status === 'review' ? approveCourier(c.id) : reviewCourier(c.id))
-    }, c.status === 'pending' ? 'Review' : 'Approve');
-    const reject = el('button', {
-      class: 'btn btn-red', type: 'button',
-      onclick: () => rejectCourier(c.id)
-    }, 'Reject');
-    if (done){ review.disabled = true; reject.disabled = true; }
+    const docs = c.documents.length
+      ? el('div', { class: 'docs' }, ...c.documents.map(d => docButton(c, d)))
+      : el('span', { class: 'muted' }, 'No documents');
 
     body.append(el('tr', {},
       el('td', {}, c.name),
       el('td', {}, c.email),
-      el('td', {}, el('div', { class: 'docs' }, ...c.documents.map(d => docButton(c, d)))),
-      el('td', {}, formatDate(c.dateReceived)),
+      el('td', {}, docs),
+      el('td', {}, formatDate(c.requested)),
       el('td', {}, el('span', { class: `status status-${c.status}` }, STATUS_LABEL[c.status])),
-      el('td', {}, el('div', { class: 'actions' }, review, reject))
+      el('td', {}, el('div', { class: 'actions' }, approve, reject))
     ));
   });
 }
 
-function reviewCourier(id){
-  const c = couriers.find(x => x.id === id);
-  if (!c) return;
-  c.status = 'review';
-  cmsSetAccountStatus(id, 'review');
+async function decideCourier(c, action){
+  const r = await api('couriers.php', { user_id: c.user_id, action });
+  if (!r.ok){ toast(r.error); return; }
+  c.status = r.data.status;
   renderCouriers();
-  toast(`${c.name} is now in review`);
-}
-
-function approveCourier(id){
-  const c = couriers.find(x => x.id === id);
-  if (!c) return;
-  c.status = 'approved';
-  cmsSetAccountStatus(id, 'approved');
-  renderCouriers();
-  toast(`${c.name} was approved`);
-}
-
-function rejectCourier(id){
-  const c = couriers.find(x => x.id === id);
-  if (!c) return;
-  c.status = 'rejected';
-  cmsSetAccountStatus(id, 'rejected');
-  renderCouriers();
-  toast(`${c.name} was rejected`);
+  toast(`${c.name} was ${c.status}`);
 }
 
 /* ---------- Vehicles table ---------- */
 function validityBadge(iso){
+  if (!iso) return el('span', { class: 'badge' }, 'No date');
   const expired = isExpired(iso);
   return el('span', { class: `badge ${expired ? 'badge-err' : 'badge-ok'}` },
     `${expired ? 'Expired' : 'Valid'} (${formatDate(iso)})`);
@@ -180,16 +140,16 @@ function renderVehicles(){
 
   vehicles.forEach(v => {
     // A vehicle can only be allocated with valid insurance and inspection
-    const expired = isExpired(v.insuranceExpiry) || isExpired(v.inspectionExpiry);
+    const expired = isExpired(v.insurance) || isExpired(v.inspection);
     const done = v.status !== 'pending';
 
     const approve = el('button', {
       class: 'btn', type: 'button',
-      onclick: () => decideVehicle(v, 'approved')
+      onclick: () => decideVehicle(v, 'approve')
     }, 'Approve');
     const reject = el('button', {
       class: 'btn btn-red', type: 'button',
-      onclick: () => decideVehicle(v, 'rejected')
+      onclick: () => decideVehicle(v, 'reject')
     }, 'Reject');
     if (done || expired) approve.disabled = true;
     if (done) reject.disabled = true;
@@ -199,61 +159,74 @@ function renderVehicles(){
 
     body.append(el('tr', {},
       el('td', {}, v.plate),
-      el('td', {}, v.model),
+      el('td', {}, v.model, el('br'), el('small', { class: 'muted' }, v.courier)),
       el('td', {}, v.type),
-      el('td', {}, validityBadge(v.insuranceExpiry)),
-      el('td', {}, validityBadge(v.inspectionExpiry)),
+      el('td', {}, validityBadge(v.insurance)),
+      el('td', {}, validityBadge(v.inspection)),
       el('td', {}, el('span', { class: `status status-${v.status}` }, STATUS_LABEL[v.status])),
       el('td', {}, actions)
     ));
   });
 }
 
-function decideVehicle(vehicle, status){
-  vehicle.status = status;
+async function decideVehicle(vehicle, action){
+  const r = await api('vehicles.php', { vehicle_id: vehicle.vehicle_id, action });
+  if (!r.ok){ toast(r.error); return; }
+  vehicle.status = r.data.status;
   renderVehicles();
-  renderAlerts();
-  toast(`Vehicle ${vehicle.plate} was ${status}`);
+  toast(`Vehicle ${vehicle.plate} was ${vehicle.status}`);
 }
 
 /* ---------- Alerts ---------- */
-// New certificates come from the courier page, expired ones from the vehicles above
+// New certificates sent from the courier page, plus documents expired or ending within 30 days
 function renderAlerts(){
-  const uploads = cmsRead('cms.alerts', []);
-  const items = [];
-
-  uploads.forEach(a => {
-    const dismiss = el('button', {
-      class: 'alert-dismiss', type: 'button',
-      onclick: () => {
-        cmsWrite('cms.alerts', cmsRead('cms.alerts', []).filter(x => x.id !== a.id));
-        renderAlerts();
-      }
-    }, 'Dismiss');
-    items.push(el('li', { class: 'alert alert-new' },
-      el('span', {}, `${a.model} ${a.plate}: new ${a.document} certificate uploaded (${a.file}), valid until ${formatDate(a.expiry)}.`),
-      dismiss));
+  const items = alerts.map(a => {
+    const li = el('li', { class: `alert alert-${a.kind}` }, el('span', {}, a.text));
+    if (a.kind === 'new'){
+      li.append(el('button', {
+        class: 'alert-dismiss', type: 'button',
+        onclick: async () => {
+          const r = await api('vehicles.php', { alert_id: a.id, action: 'dismiss' });
+          if (!r.ok){ toast(r.error); return; }
+          alerts = alerts.filter(x => x !== a);
+          renderAlerts();
+        }
+      }, 'Dismiss'));
+    }
+    return li;
   });
-
-  vehicles.filter(v => v.status !== 'rejected').forEach(v => {
-    [['insurance', v.insuranceExpiry], ['inspection', v.inspectionExpiry]].forEach(([name, iso]) => {
-      if (isExpired(iso)){
-        items.push(el('li', { class: 'alert alert-expired' },
-          el('span', {}, `${v.model} ${v.plate}: ${name} expired on ${formatDate(iso)}.`)));
-      }
-    });
-  });
-
   $('alertsList').replaceChildren(...items);
   $('alertsSection').hidden = items.length === 0;
 }
 
-// A courier uploading from another tab shows up without reloading
-window.addEventListener('storage', e => {
-  if (e.key === 'cms.alerts') renderAlerts();
-});
+/* ---------- Server ---------- */
+// GET when body is missing, JSON POST otherwise. Returns { ok, data, error }.
+async function api(file, body){
+  try {
+    const res = await fetch('../api/' + file, body ? {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    } : { credentials: 'same-origin' });
+    if (res.status === 401){ window.location.replace('login.html?role=staff'); return { ok: false, error: '' }; }
+    return await res.json();
+  } catch (e) {
+    return { ok: false, error: 'Could not reach the server. Try again.' };
+  }
+}
+
+async function load(){
+  const [c, v] = await Promise.all([api('couriers.php'), api('vehicles.php')]);
+  if (!c.ok || !v.ok){ toast((c.ok ? v : c).error || 'Could not load the data.'); }
+  if (c.ok) couriers = c.data.map(x => ({ ...x, status: 'pending' }));
+  if (v.ok){
+    vehicles = v.data.vehicles.map(x => ({ ...x, status: 'pending' }));
+    alerts = v.data.alerts;
+  }
+  renderAlerts();
+  renderCouriers();
+  renderVehicles();
+}
 
 /* ---------- Init ---------- */
-renderAlerts();
-renderCouriers();
-renderVehicles();
+load();
