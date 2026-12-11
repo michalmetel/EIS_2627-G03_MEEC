@@ -2,8 +2,8 @@
 // BLL: Cloudflare Turnstile (captcha) check on the server.
 // The browser widget gives a token; only Cloudflare can say if it is real, using our SECRET key.
 // A token works only once and expires after 5 minutes.
-// When registration moves to the server, call CaptchaService::verify() inside register.php,
-// before the account is created.
+// Called by RegisterService (api/register.php) on the server,
+// right before the account is created.
 class CaptchaService
 {
     const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';

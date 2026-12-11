@@ -234,12 +234,6 @@ document.getElementById('registerForm').addEventListener('submit', function (e) 
     return;
   }
 
-  if (cmsFindAccount(email)) {
-    msg.textContent = 'There is already an account with this email.';
-    msg.className = 'msg error';
-    return;
-  }
-
   const idCard = document.getElementById('registerIdCard').files[0];
   const record = document.getElementById('registerRecord').files[0];
 
@@ -259,23 +253,20 @@ document.getElementById('registerForm').addEventListener('submit', function (e) 
   const form = this;
   const button = form.querySelector('button[type="submit"]');
 
-  function saveAccount() {
-    // only what the other pages show: not the password, phone or NIF
-    cmsAddAccount({
-      id: 'account-' + Date.now(),
-      name: name,
-      email: email.toLowerCase(),
-      role: role,
-      status: role === 'client' ? 'approved' : 'pending',
-      dateReceived: new Date().toISOString().slice(0, 10),
-      documents: role === 'courier' ? ['ID card', 'Criminal record'] : []
-    });
-
-    form.reset();
-    msg.textContent = role === 'client'
-      ? 'Account created. You can log in now.'
-      : 'Request sent. You can log in once it is approved.';
-    msg.className = 'msg success';
+  // The account is created by the server, in the database (api/register.php).
+  // It checks everything again, including the captcha, and stores only a hash of the password.
+  // FormData because couriers also send two files.
+  const data = new FormData();
+  data.append('role', role);
+  data.append('name', name);
+  data.append('email', email);
+  data.append('phone', phoneField ? phoneField.getNumber() : phone);
+  data.append('nif', nif);
+  data.append('password', password);
+  data.append('captcha_token', captchaToken);
+  if (role === 'courier') {
+    data.append('id_card', idCard);
+    data.append('criminal_record', record);
   }
 
   // a token works only once, so the widget always gets a fresh one afterwards
@@ -284,30 +275,25 @@ document.getElementById('registerForm').addEventListener('submit', function (e) 
     if (captchaWidget !== null) window.turnstile.reset(captchaWidget);
   }
 
-  // Cloudflare's script did not load: nothing to verify
-  if (captchaWidget === null) {
-    saveAccount();
-    return;
-  }
-
-  // the server asks Cloudflare if the token is real (api/captcha-verify.php)
   button.disabled = true;
-  fetch('../api/captcha-verify.php', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token: captchaToken })
-  })
+  msg.textContent = 'Creating your account…';
+  msg.className = 'msg';
+  fetch('../api/register.php', { method: 'POST', body: data })
     .then(function (res) { return res.json(); })
     .then(function (json) {
-      if (json.ok) {
-        saveAccount();
-      } else {
+      if (!json.ok) {
         msg.textContent = json.error;
         msg.className = 'msg error';
+        return;
       }
+      form.reset();
+      msg.textContent = json.data.status === 'approved'
+        ? 'Account created. You can log in now.'
+        : 'Request sent. You can log in once it is approved.';
+      msg.className = 'msg success';
     })
     .catch(function () {
-      msg.textContent = 'Could not reach the server to check the captcha. Try again.';
+      msg.textContent = 'Could not reach the server. Try again.';
       msg.className = 'msg error';
     })
     .finally(function () {
