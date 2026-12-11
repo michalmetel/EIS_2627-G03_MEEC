@@ -836,3 +836,38 @@ td .badge {
 @media (max-width: 520px) {
   .doc-grid { grid-template-columns: 1fr; }
 }
+
+/* WP4: weigh the parcel at pickup */
+.weigh-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+.weigh-box label { display: block; font-size: .84rem; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+.weigh-row { display: flex; gap: 8px; }
+.weigh-row input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.weigh-row button {
+  padding: 8px 14px; border: 0; border-radius: 6px; font-weight: 700; cursor: pointer;
+  background: var(--blue-mid); color: #fff;
+}
+.weigh-row button:hover { background: var(--blue-dark); }
+.weigh-row button:disabled, .weigh-row input:disabled { opacity: .5; cursor: not-allowed; }
+
+/* WP4: big red banner when a parcel goes on hold (Return to Origin) */
+.rto-banner {
+  position: relative;
+  display: flex; flex-direction: column; gap: 4px;
+  margin-bottom: 14px; padding: 14px 44px 14px 16px;
+  border-radius: 10px; border-left: 6px solid var(--err);
+  background: var(--err-bg); color: var(--err);
+  box-shadow: var(--shadow);
+}
+.rto-banner strong { font-size: 1.05rem; text-transform: uppercase; letter-spacing: .03em; }
+.rto-banner span { font-weight: 600; line-height: 1.4; }
+.rto-close {
+  position: absolute; top: 8px; right: 10px;
+  border: 0; background: none; color: var(--err); font-size: 1.4rem; cursor: pointer; line-height: 1;
+}
+.rto-banner[hidden] { display: none; }

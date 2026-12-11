@@ -58,40 +58,13 @@ function coordError(o){
    ========================================================= */
 const FEUP = [41.1780, -8.5980];
 
-const vehicles = [
-  { id:'v1', model:'Toyota Hilux', plate:'44-XX-44', type:'Van',  maxKg:1000, maxM3:6.0,  insurance:'2027-03-12', inspection:'2027-01-08', approved:true },
-  { id:'v2', model:'Honda PCX',    plate:'12-AB-34', type:'Moto', maxKg:25,   maxM3:0.10, insurance:'2027-05-30', inspection:'2026-12-15', approved:true },
-  { id:'v3', model:'Cargo Bike',   plate:'CB-0007',  type:'Bike', maxKg:40,   maxM3:0.20, insurance:'2027-02-01', inspection:'2027-02-01', approved:true },
-  { id:'v4', model:'Renault Master', plate:'56-CD-78', type:'Van', maxKg:1400, maxM3:10.8, insurance:'2026-09-30', inspection:'2027-04-20', approved:false }
-];
-
-// Orders: GPS coordinates for origin/destination, products with weight & volume
-let activeOrder = {
-  id:2041, from:'Porto', to:'FEUP', origin:[41.1484,-8.6110], dest:FEUP, attempt:1, status:'initiated',
-  products:[
-    { desc:'27" monitor',   kg:7.5, m3:0.09 },
-    { desc:'Documents box', kg:4.0, m3:0.03 },
-    { desc:'Keyboard',      kg:1.2, m3:0.01 }
-  ]
-};
-
-let queue = [
-  { id:2042, from:'Bolhão', to:'Casa da Música', origin:[41.1497,-8.6058], dest:[41.1588,-8.6307], attempt:1,
-    products:[{ desc:'Concert tickets envelope', kg:0.2, m3:0.001 }, { desc:'Gift box', kg:1.9, m3:0.012 }] },
-  { id:2043, from:'Trindade', to:'Matosinhos', origin:[41.1525,-8.6094], dest:[41.1823,-8.6898], attempt:1,
-    products:[{ desc:'Office chair', kg:18, m3:0.35 }, { desc:'Desk lamp', kg:2.4, m3:0.03 }] },
-  { id:2044, from:'Ribeira', to:'Vila Nova de Gaia', origin:[41.1407,-8.6131], dest:[41.1373,-8.6094], attempt:1,
-    products:[{ desc:'Book parcel', kg:0.8, m3:0.004 }] },
-  // Test data: broken GPS (latitude out of range) to show the coordinate check
-  { id:2045, from:'Boavista', to:'Foz', origin:[141.1620,-8.6390], dest:[41.1530,-8.6780], attempt:1,
-    products:[{ desc:'Flower bouquet', kg:1.5, m3:0.02 }] }
-];
-
-let completed = [
-  { id:2040, to:'Casa da Música',      date:'2026-10-04', status:'completed' },
-  { id:2039, to:'Rua Santa Catarina',  date:'2026-10-04', status:'completed' },
-  { id:2038, to:'FEUP',                date:'2026-10-03', status:'completed' }
-];
+// Everything below is loaded from the backend when the page opens:
+//   vehicles  <- api/courier-vehicles.php     activeOrder <- api/courier-active-order.php
+//   completed <- api/courier-completed.php    new orders arrive as offers (dispatch.js, WP3)
+const vehicles = [];
+let activeOrder = null;
+let queue = [];
+let completed = [];
 
 /* =========================================================
    Helpers
@@ -118,9 +91,6 @@ const vehicleUsable = v => v.approved && !isExpired(v.insurance) && !isExpired(v
 const vehicleFits  = (v, o) => { const t = totals(o); return t.kg <= v.maxKg && t.m3 <= v.maxM3; };
 const selectedVehicle = () => vehicles.find(v => v.id === $('vehicleSelect').value) || null;
 
-// Certificates sent earlier stay applied after a reload
-const docUpdates = cmsRead('cms.vehicleDocs', {});
-vehicles.forEach(v => Object.assign(v, docUpdates[v.id]));
 
 /* =========================================================
    Vehicle selector
@@ -136,7 +106,7 @@ function buildVehicleOptions(){
     opt.disabled = !vehicleUsable(v);
     sel.appendChild(opt);
   });
-  sel.value = current || 'v1';   // default from the mock-up
+  sel.value = current;
 
   // Every vehicle here, also the expired ones: those are the ones needing a new document
   $('docVehicle').replaceChildren(...vehicles.map(v => {
@@ -299,7 +269,48 @@ function renderStatus(){
   // Proof of delivery only once the parcel is on its way
   $('podCard').classList.toggle('locked', s !== 'in_progress');
   $('podCard').querySelectorAll('button, input').forEach(el => el.disabled = s !== 'in_progress');
+  // WP4: the parcel can be weighed while Initiated or In Progress (real orders only)
+  const canWeigh = !!activeOrder.fromServer && (s === 'initiated' || s === 'in_progress');
+  $('weighForm').hidden = !activeOrder.fromServer;
+  $('weighInput').disabled = $('weighBtn').disabled = !canWeigh;
 }
+
+$('rtoClose').addEventListener('click', () => { $('rtoBanner').hidden = true; });
+
+// WP4: send the real weight. If it is higher than declared the server puts the order on hold
+// (Return to Origin) and the courier must stop until the client pays the extra fee.
+$('weighForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = $('weighMsg');
+  hideMsg(msg);
+  if (!activeOrder || !activeOrder.fromServer) return;
+  const kg = Number($('weighInput').value);
+  if (!(kg > 0)){ showMsg(msg, 'Enter the real weight in kg.'); $('weighInput').focus(); return; }
+
+  $('weighBtn').disabled = true;
+  const r = await apiPost('reweigh.php', { order_id:activeOrder.id, weight_kg:kg });
+  $('weighBtn').disabled = false;
+  if (!r.ok){ showMsg(msg, r.error); return; }
+
+  const d = r.data;
+  if (!d.rto){
+    showMsg(msg, `Weight OK: ${fmtKg(d.real_kg)} (declared ${fmtKg(d.declared_kg)}). You can continue.`, 'success');
+    return;
+  }
+  const id = activeOrder.id;
+  $('weighInput').value = '';
+  activeOrder = null;
+  resetPod();
+  renderAll();
+  $('rtoText').textContent =
+    `Order #${id} is on hold (Return to Origin). ${d.reason}. ` +
+    `Stop the delivery: the client must pay €${d.amount_due.toFixed(2)} before you can continue.`;
+  $('rtoBanner').hidden = false;
+  $('rtoBanner').scrollIntoView({ behavior:'smooth', block:'center' });
+  toast(`Order #${id} on hold – Return to Origin`);
+  // another order of the same pooled route may be next
+  loadServerActiveOrder();
+});
 
 // Initiated -> In Progress (validates vehicle choice and capacity)
 $('stepProg').addEventListener('click', async () => {
@@ -584,27 +595,32 @@ function renderAll(){
   drawRoute();
 }
 
-$('docForm').addEventListener('submit', e => {
+// A renewed insurance/inspection certificate goes to the server (api/vehicle-documents.php):
+// the new date is saved on the vehicle and staff get an alert on the Staff page.
+$('docForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const v = vehicles.find(x => x.id === $('docVehicle').value);
+  const msg = $('docMsg');
+  const vehicleId = $('docVehicle').value;
   const document_ = $('docType').value, expiry = $('docExpiry').value, file = $('docFile').files[0];
 
-  if (!expiry || !file){ showMsg($('docMsg'), 'Choose the new expiry date and the certificate file.'); return; }
-  if (expiry <= todayISO()){ showMsg($('docMsg'), 'The new document must still be valid after today.'); return; }
+  if (!vehicleId){ showMsg(msg, 'You have no vehicle to update.'); return; }
+  if (!expiry || !file){ showMsg(msg, 'Choose the new expiry date and the certificate file.'); return; }
+  if (expiry <= todayISO()){ showMsg(msg, 'The new document must still be valid after today.'); return; }
 
-  v[document_] = expiry;
-  docUpdates[v.id] = { ...docUpdates[v.id], [document_]: expiry };
-  cmsWrite('cms.vehicleDocs', docUpdates);
-
-  // Staff get an alert: only the file name is kept, there is nowhere to upload it yet
-  cmsWrite('cms.alerts', cmsRead('cms.alerts', []).concat({
-    id: Date.now(), model: v.model, plate: v.plate, document: document_, expiry, file: file.name
-  }));
+  const form = new FormData();
+  form.append('vehicle_id', vehicleId);
+  form.append('document', document_);
+  form.append('expiry', expiry);
+  form.append('file', file);
+  const btn = $('docForm').querySelector('button[type="submit"]');
+  btn.disabled = true;
+  const r = await apiPost('vehicle-documents.php', form);
+  btn.disabled = false;
+  if (!r.ok){ showMsg(msg, r.error); return; }
 
   $('docForm').reset();
-  showMsg($('docMsg'), 'Sent. Staff have been alerted.', 'success');
-  buildVehicleOptions();
-  renderVehicleMeta();
+  showMsg(msg, 'Sent. Staff have been alerted.', 'success');
+  await loadServerVehicles();   // shows the new date
 });
 
 /* =========================================================
@@ -694,6 +710,8 @@ async function loadServerActiveOrder(){
     origin:o.origin, dest:o.dest, from:coord(o.origin), to:coord(o.dest), products:o.products
   };
   resetPod();
+  $('weighInput').value = '';
+  hideMsg($('weighMsg'));
   if (o.status === 'initiated'){
     $('vehicleSelect').value = '';
     showMsg($('vehicleMsg'), 'Select a vehicle that can carry this order.', 'info');
