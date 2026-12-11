@@ -10,10 +10,13 @@
   const required = document.currentScript.dataset.role;
 
   function guard() {
-    if (required && sessionStorage.getItem('cmsRole') !== required) {
+    const role = sessionStorage.getItem('cmsRole');
+    // data-role="any": any logged-in user (the My Account page)
+    const allowed = required === 'any' ? !!role : role === required;
+    if (required && !allowed) {
       // hide the page so it doesn't flash before the redirect
       document.documentElement.style.visibility = 'hidden';
-      window.location.replace('login.html?role=' + required);
+      window.location.replace(required === 'any' ? 'login.html' : 'login.html?role=' + required);
     }
   }
 
@@ -32,6 +35,20 @@
 
     if (name && text) text.textContent = 'Hello ' + name.split(' ')[0] + '!';
     if (name && avatar) avatar.textContent = name.charAt(0).toUpperCase();
+
+    // The name and the photo open My Account (account.html). The admin page keeps its own
+    // profile button, so only a plain <span class="avatar"> is turned into a link.
+    if (name && avatar && text && !avatar.closest('a')) {
+      const link = document.createElement('a');
+      link.href = 'account.html';
+      link.className = 'account-link';
+      link.title = 'My account';
+      link.setAttribute('aria-label', 'My account');
+      const box = text.closest('.user-text');
+      avatar.parentNode.insertBefore(link, box || avatar);
+      if (box) link.appendChild(box);
+      link.appendChild(avatar);
+    }
   });
 
   document.addEventListener('click', function (e) {

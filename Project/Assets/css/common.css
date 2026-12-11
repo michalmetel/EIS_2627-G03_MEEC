@@ -175,3 +175,9 @@ button, input, select, textarea { font: inherit; }
 @media (max-width: 520px) {
   .user-text { display: none; }
 }
+
+/* Name + avatar in the header open the My Account page (added by auth.js) */
+.account-link { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; border-radius: 30px; }
+.account-link:hover .avatar { box-shadow: 0 0 0 3px var(--accent); }
+.account-link:hover .user-text strong { text-decoration: underline; }
+.account-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
