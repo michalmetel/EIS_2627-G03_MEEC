@@ -16,7 +16,7 @@ class PaymentService
             }
             $amount = (float)$order['price'];
             if ($amount <= 0) return ['error' => 'Invalid order price', 'http' => 422];
-            $checkout = MockGatewayService::start((int)round($amount), $orderId);
+            $checkout = MockGatewayService::start((int)round($amount * 100), $orderId);
             PaymentRepository::insert($orderId, $amount, $checkout['ref']);
             return ['url' => $checkout['url']];
         });
