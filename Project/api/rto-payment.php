@@ -20,7 +20,8 @@ try {
     }
 } catch (RuntimeException $e) {
     error_log($e->getMessage());
-    Response::error($e->getMessage(), 502);
+    // the details (HTTP status, gateway reply) are only logged, never shown
+    Response::error('The payment service is not available right now. Please try again in a moment.', 502);
 }
 if (isset($result['error'])) Response::error($result['error'], $result['http']);
 Response::ok($result);

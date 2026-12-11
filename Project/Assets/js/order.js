@@ -184,8 +184,8 @@ function setupPayment(order) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: action, order_id: order.order_id })
-      });
-      const json = await res.json();
+      }).catch(() => { throw new Error('Cannot connect to the server. Please try again.'); });
+      const json = await res.json().catch(() => ({ ok: false, error: 'Unexpected answer from the server. Please try again.' }));
       if (!json.ok) throw new Error(json.error || 'Payment request failed');
       if (action === 'start') {
         link.href = json.data.url;
@@ -223,25 +223,34 @@ function setupRtoPayment(order) {
   box.hidden = false;
   pay.textContent = 'Pay ' + euro(order.rto.amount_due);
 
-  async function request(action) {
-    pay.disabled = verify.disabled = true;
-    msg.className = 'msg';
-    msg.textContent = 'Contacting MockGateway…';
+  // silent = automatic check (page opened / tab focused): only speak up when it was paid
+  async function request(action, silent) {
+    if (!silent) {
+      pay.disabled = verify.disabled = true;
+      msg.className = 'msg';
+      msg.textContent = 'Contacting MockGateway…';
+    }
     try {
       const res = await fetch('../api/rto-payment.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: action, order_id: order.order_id })
-      });
-      const json = await res.json();
-      if (!json.ok) throw new Error(json.error || 'Payment request failed');
+      }).catch(() => { throw new Error('Cannot connect to the server. Please try again.'); });
+      const json = await res.json().catch(() => ({ ok: false, error: 'Unexpected answer from the server. Please try again.' }));
+      if (!json.ok) {
+        if (silent) return;
+        throw new Error(json.error || 'Payment request failed');
+      }
       if (action === 'start') {
         link.href = json.data.url;
         link.hidden = false;
-        msg.textContent = 'Open the test checkout, choose a result, then return here and check payment.';
+        msg.textContent = 'Open the test checkout and choose a result. This page checks the payment when you come back.';
       } else if (json.data.status === 'success') {
+        msg.className = 'msg success';
         msg.textContent = 'Fee paid! Your parcel is back on its way.';
-        window.location.reload();
+        setTimeout(() => window.location.reload(), 1200);
+      } else if (silent) {
+        return;
       } else if (json.data.status === 'failed') {
         link.hidden = true;
         msg.textContent = 'Payment failed. You can try again.';
@@ -250,6 +259,7 @@ function setupRtoPayment(order) {
         msg.textContent = 'Payment is still pending. Complete the checkout and check again.';
       }
     } catch (err) {
+      if (silent) return;
       msg.textContent = err.message;
       msg.className = 'msg error';
     } finally {
@@ -258,4 +268,8 @@ function setupRtoPayment(order) {
   }
   pay.addEventListener('click', () => request('start'));
   verify.addEventListener('click', () => request('verify'));
+
+  // the checkout opens in another tab: check again when the client comes back
+  request('verify', true);
+  window.addEventListener('focus', () => request('verify', true));
 }
