@@ -72,6 +72,7 @@
 
           <button class="btn btn-primary btn-full" type="submit">Login</button>
           <p class="msg" id="loginMsg" role="alert" aria-live="polite"></p>
+          <p class="forgot-row"><button class="link-btn" type="button" id="showForgot">Forgot password?</button></p>
         </form>
 
         <div class="switch-row" id="registerRow">
@@ -135,6 +136,24 @@
         <div class="switch-row">
           <span>Already have an account?</span>
           <button class="btn btn-light" type="button" id="showLogin">Back to login</button>
+        </div>
+      </div>
+
+      <!-- Forgot password: emails a one-time link (api/password-forgot.php) -->
+      <div id="forgotPanel" hidden>
+        <h1>Forgot your password?</h1>
+        <p class="lead">Enter the email of your account and we'll send you a link to choose a new password.</p>
+        <form id="forgotForm" novalidate>
+          <div class="field">
+            <label for="forgotEmail">Email</label>
+            <input id="forgotEmail" type="email" autocomplete="email" placeholder="email@example.com" required>
+          </div>
+          <button class="btn btn-primary btn-full" type="submit">Send reset link</button>
+          <p class="msg" id="forgotMsg" role="alert" aria-live="polite"></p>
+        </form>
+        <div class="switch-row">
+          <span>Remembered it?</span>
+          <button class="btn btn-light" type="button" id="forgotBack">Back to login</button>
         </div>
       </div>
     </div>

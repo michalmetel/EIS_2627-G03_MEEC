@@ -74,6 +74,55 @@ document.getElementById('showLogin').addEventListener('click', function () {
   loginPanel.hidden = false;
 });
 
+// Forgot password: the server emails a one-time link (api/password-forgot.php).
+// The answer is the same whether the account exists or not.
+const forgotPanel = document.getElementById('forgotPanel');
+
+document.getElementById('showForgot').addEventListener('click', function () {
+  loginPanel.hidden = true;
+  forgotPanel.hidden = false;
+  document.getElementById('forgotEmail').value = document.getElementById('loginEmail').value.trim();
+  document.getElementById('forgotMsg').textContent = '';
+  document.getElementById('forgotEmail').focus();
+});
+
+document.getElementById('forgotBack').addEventListener('click', function () {
+  forgotPanel.hidden = true;
+  loginPanel.hidden = false;
+});
+
+document.getElementById('forgotForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  const email = document.getElementById('forgotEmail').value.trim();
+  const msg = document.getElementById('forgotMsg');
+  const button = this.querySelector('button[type="submit"]');
+
+  if (!validEmail(email)) {
+    msg.textContent = 'Please enter a valid email address.';
+    msg.className = 'msg error';
+    return;
+  }
+
+  button.disabled = true;
+  msg.textContent = 'Sending…';
+  msg.className = 'msg';
+  fetch('../api/password-forgot.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: email })
+  })
+    .then(function (res) { return res.json(); })
+    .then(function (json) {
+      msg.textContent = json.ok ? json.data.message : json.error;
+      msg.className = json.ok ? 'msg success' : 'msg error';
+    })
+    .catch(function () {
+      msg.textContent = 'Could not reach the server. Try again.';
+      msg.className = 'msg error';
+    })
+    .finally(function () { button.disabled = false; });
+});
+
 // the Register links on other pages point to login.html#register
 if (window.location.hash === '#register') {
   loginPanel.hidden = true;
@@ -140,19 +189,7 @@ document.getElementById('loginForm').addEventListener('submit', function (e) {
 
       msg.textContent = 'Login successful.';
       msg.className = 'msg success';
-
-      // still read by auth.js until it is switched to api/me.php
-      sessionStorage.setItem('cmsRole', json.data.role);
-      sessionStorage.setItem('cmsEmail', email.toLowerCase());
-      sessionStorage.setItem('cmsName', json.data.name);
-
-      setTimeout(function () {
-        // ?next=order.html?id=4 (from the home tracker): go back to that order.
-        // Only a page of this site for clients, never an outside address.
-        const next = params.get('next') || '';
-        const goBack = json.data.role === 'client' && /^order\.html\?id=\d+$/.test(next);
-        window.location.href = goBack ? next : rolePages[json.data.role];
-      }, 400);
+      openArea(json.data, email);
     })
     .catch(function () {
       // server not running or the answer was not JSON
@@ -160,6 +197,23 @@ document.getElementById('loginForm').addEventListener('submit', function (e) {
       msg.className = 'msg error';
     });
 });
+
+
+// After a login (or a register that logs in straight away): remember who it is and open their page.
+function openArea(user, email) {
+  // still read by auth.js until it is switched to api/me.php
+  sessionStorage.setItem('cmsRole', user.role);
+  sessionStorage.setItem('cmsEmail', email.toLowerCase());
+  sessionStorage.setItem('cmsName', user.name);
+
+  setTimeout(function () {
+    // ?next=order.html?id=4 (from the home tracker): go back to that order.
+    // Only a page of this site for clients, never an outside address.
+    const next = params.get('next') || '';
+    const goBack = user.role === 'client' && /^order\.html\?id=\d+$/.test(next);
+    window.location.href = goBack ? next : rolePages[user.role];
+  }, 700);
+}
 
 
 const phoneField = setupPhone(document.getElementById('registerPhone'));
@@ -287,10 +341,14 @@ document.getElementById('registerForm').addEventListener('submit', function (e) 
         return;
       }
       form.reset();
-      msg.textContent = json.data.status === 'approved'
-        ? 'Account created. You can log in now.'
-        : 'Request sent. You can log in once it is approved.';
       msg.className = 'msg success';
+      if (json.data.logged_in) {
+        // clients are approved at once, so the server already logged them in
+        msg.textContent = 'Account created! Taking you to your area…';
+        openArea(json.data, email);
+      } else {
+        msg.textContent = 'Request sent. You can log in once it is approved.';
+      }
     })
     .catch(function () {
       msg.textContent = 'Could not reach the server. Try again.';

@@ -16,5 +16,13 @@ return [
     // mockgateway test credentials from the local .env file
     'mockgateway_slug' => getenv('MOCKGATEWAY_SLUG') ?: 'stripe-nto8tj',
     'mockgateway_key' => getenv('MOCKGATEWAY_KEY') ?: '',
+    // Real emails with Brevo: BREVO_API_KEY and BREVO_SENDER (a sender verified in Brevo) in .env.
+    // Without a key, emails go to the Mailpit container: read them at http://localhost:8025
+    // (if Mailpit is not running they are saved in Project/uploads/emails/ instead)
+    'brevo_key'    => getenv('BREVO_API_KEY') ?: '',
+    'brevo_sender' => getenv('BREVO_SENDER') ?: '',
+    'smtp_host' => 'mailpit',
+    'smtp_port' => 1025,
+    'mail_from' => 'no-reply@cms.local',
     'debug'   => true,
 ];

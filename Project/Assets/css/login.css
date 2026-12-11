@@ -136,3 +136,12 @@
   .auth-card { padding: 26px 22px; }
   .switch-row { flex-direction: column; }
 }
+
+/* Forgot password link under the login button */
+.forgot-row { margin: 10px 0 0; text-align: center; }
+.link-btn {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  font: inherit; font-weight: 700; color: var(--blue); text-decoration: underline;
+}
+.link-btn:hover { color: var(--blue-dark); }
+.link-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }

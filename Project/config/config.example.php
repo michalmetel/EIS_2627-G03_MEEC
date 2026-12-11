@@ -18,5 +18,15 @@ return [
     // mockgateway test credentials (copy the key into your local config.php)
     'mockgateway_slug' => 'stripe-nto8tj',
     'mockgateway_key' => '',
+    // Real emails with Brevo (free account at brevo.com): your API key (starts with xkeysib-)
+    // and the sender address you verified in Brevo (Senders). Never commit the key.
+    'brevo_key'    => '',
+    'brevo_sender' => '',
+    // Without a Brevo key: empty smtp_host = emails are saved as text files
+    // in Project/uploads/emails/. To see them in an inbox instead, run Mailpit
+    // (mailpit.axllent.org, one program) and set 'smtp_host' => '127.0.0.1', 'smtp_port' => 1025.
+    'smtp_host' => '',
+    'smtp_port' => 1025,
+    'mail_from' => 'no-reply@cms.local',
     'debug'   => true,   // true = show error details; set to false before submission
 ];

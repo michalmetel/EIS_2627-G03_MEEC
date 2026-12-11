@@ -337,6 +337,43 @@ CREATE TABLE IF NOT EXISTS DISPATCH_OFFER (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
+
+-- --------------------------------------------------------------------------------------------------
+-- PASSWORD_RESET  (forgot password: one-time links sent by email, valid 30 minutes)
+-- Only a SHA-256 hash of the token is stored, so a copy of the database cannot be used to reset.
+-- --------------------------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS PASSWORD_RESET (
+  reset_id     INT       NOT NULL AUTO_INCREMENT,
+  user_id      INT       NOT NULL,
+  token_hash   CHAR(64)  NOT NULL,
+  expires_at   DATETIME  NOT NULL,
+  used_at      DATETIME  NULL,
+  created_at   DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (reset_id),
+  UNIQUE KEY uq_reset_token (token_hash),
+  KEY idx_reset_user (user_id, created_at),
+  CONSTRAINT fk_reset_user FOREIGN KEY (user_id)
+    REFERENCES `USER` (user_id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------------------------------------------------
+-- EMAIL_CHANGE  (My Account: a new email is used only after the link sent to it is opened)
+-- --------------------------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS EMAIL_CHANGE (
+  change_id    INT          NOT NULL AUTO_INCREMENT,
+  user_id      INT          NOT NULL,
+  new_email    VARCHAR(100) NOT NULL,
+  token_hash   CHAR(64)     NOT NULL,
+  expires_at   DATETIME     NOT NULL,
+  used_at      DATETIME     NULL,
+  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (change_id),
+  UNIQUE KEY uq_email_change_token (token_hash),
+  KEY idx_email_change_user (user_id, created_at),
+  CONSTRAINT fk_email_change_user FOREIGN KEY (user_id)
+    REFERENCES `USER` (user_id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ====================================================================================================
 -- SAMPLE DATA 
 -- ====================================================================================================

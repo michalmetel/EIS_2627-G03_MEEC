@@ -1,6 +1,7 @@
 # Run the whole CMS (Apache/PHP + MySQL + phpMyAdmin) with:  docker compose up
 # Site:       http://localhost:8080/EIS_2627-G03_MEEC/Project/Pages/HomePage.html
 # phpMyAdmin: http://localhost:8081   (user root, password root)
+# Emails:     http://localhost:8025   (Mailpit inbox: password reset emails land here)
 # Reset the database to a fresh cms.sql:  docker compose down -v
 
 services:
@@ -14,6 +15,9 @@ services:
       GROQ_MODEL: ${GROQ_MODEL:-}
       MOCKGATEWAY_SLUG: ${MOCKGATEWAY_SLUG:-stripe-nto8tj}
       MOCKGATEWAY_KEY: ${MOCKGATEWAY_KEY:-}
+      # Real emails with Brevo (optional), from .env: never in git
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER: ${BREVO_SENDER:-}
     volumes:
       # Same path as in XAMPP's htdocs, so every link and ../api/ call works unchanged
       - ./:/var/www/html/EIS_2627-G03_MEEC
@@ -41,6 +45,12 @@ services:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
       interval: 5s
       retries: 20
+
+  # Catches every email the app sends (no real email leaves your computer, no key needed)
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025"   # inbox in the browser
 
   phpmyadmin:
     image: phpmyadmin:5
