@@ -136,7 +136,19 @@ function show(order) {
   if (order.status === 'pending_payment') setupPayment(order);
   if (order.delivery_code_available) {
     document.getElementById('deliveryCodeBox').hidden = false;
-    document.getElementById('downloadCode').href = '../api/delivery-code.php?id=' + encodeURIComponent(order.order_id);
+    const codeUrl = '../api/delivery-code.php?id=' + encodeURIComponent(order.order_id);
+    document.getElementById('downloadCode').href = codeUrl;
+    // WP5: also show the code on the page, read from the same txt file
+    fetch(codeUrl)
+      .then(function (res) { return res.ok ? res.text() : ''; })
+      .then(function (text) {
+        const match = text.match(/Delivery code: (\d{6})/);
+        if (!match) return;
+        const codeText = document.getElementById('deliveryCodeText');
+        codeText.textContent = match[1];
+        codeText.hidden = false;
+      })
+      .catch(function () { /* the download button still works */ });
   }
 
   document.getElementById('orderView').hidden = false;
