@@ -1,0 +1,4 @@
+username;name;email;password;phone;nif;role;account_status
+joao.demo;Joao Demo;joao.demo@cms.pt;password123;912000001;;staff;approved
+beatriz.demo;Beatriz Demo;beatriz.demo@cms.pt;password123;;;staff;approved
+carlos.demo;Carlos Demo;carlos.demo@cms.pt;password123;;;staff;pending
